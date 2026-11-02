@@ -1,0 +1,30 @@
+﻿@{
+    ViewData["Title"] = "Создать лот";
+}
+
+<h1>Создать лот</h1>
+<p>После создания лот отправится модератору на проверку.</p>
+
+<form asp-controller="Lots" asp-action="Create" method="post">
+    <div asp-validation-summary="All" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label for="title" class="form-label">Название</label>
+        <input id="title" name="title" class="form-control"
+               maxlength="100" required />
+    </div>
+
+    <div class="mb-3">
+        <label for="description" class="form-label">Описание</label>
+        <textarea id="description" name="description" class="form-control"
+                  maxlength="2000" rows="5" required></textarea>
+    </div>
+
+    <div class="mb-3">
+        <label for="price" class="form-label">Цена</label>
+        <input id="price" name="price" type="number" class="form-control"
+               min="0.01" max="1000000" step="0.01" required />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Отправить на модерацию</button>
+</form>

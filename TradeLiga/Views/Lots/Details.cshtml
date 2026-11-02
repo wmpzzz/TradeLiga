@@ -1,0 +1,27 @@
+﻿@model TradeLiga.Models.Lot
+
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<h1>@Model.Title</h1>
+
+<p>@Model.Description</p>
+<p><strong>Цена:</strong> @Model.Price</p>
+@if (Model.Status == TradeLiga.Models.LotStatus.Approved &&
+     User.IsInRole("Buyer"))
+{
+    <form asp-controller="Orders" asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="lotId" value="@Model.Id" />
+        <button type="submit" class="btn btn-primary">Купить</button>
+    </form>
+}
+<p><strong>Статус:</strong> @Model.Status</p>
+
+@if (Model.Status == TradeLiga.Models.LotStatus.Rejected)
+{
+    <p class="text-danger">
+        <strong>Причина отклонения:</strong> @Model.RejectionReason
+    </p>
+}

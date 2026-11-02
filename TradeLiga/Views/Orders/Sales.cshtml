@@ -1,0 +1,48 @@
+﻿@model List<TradeLiga.Models.Order>
+
+@{
+    ViewData["Title"] = "Продажи";
+}
+
+<h1>Продажи</h1>
+
+@if (Model.Count == 0)
+{
+    <p>Заказов по вашим лотам пока нет.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Лот</th>
+                <th>Статус</th>
+                <th>Дата</th>
+                <th>Действие</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var order in Model)
+            {
+                <tr>
+                    <td>@order.Lot.Title</td>
+                    <td>@order.Status</td>
+                    <td>@order.CreatedAtUtc.ToLocalTime()</td>
+                    <td>
+                        @if (order.Status == TradeLiga.Models.OrderStatus.New)
+                        {
+                            <form asp-controller="Orders"
+                                  asp-action="Complete" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@order.Id" />
+                                <button type="submit" class="btn btn-success">
+                                    Отметить выполненным
+                                </button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
