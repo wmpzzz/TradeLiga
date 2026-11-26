@@ -1,0 +1,34 @@
+@model SupportTicket
+@{
+    ViewData["Title"] = $"Обращение №{Model.Id}";
+    var admin = User.IsInRole(nameof(SiteRole.Administrator));
+}
+<a asp-action="Index">К списку обращений</a>
+<h1 class="h3 mt-3">№@Model.Id · @Model.Subject</h1>
+<p>@Html.DisplayFor(m => m.Status)</p>
+@foreach (var reply in Model.Replies)
+{
+    <article class="border-top py-2">
+        <strong>@(reply.AuthorId == Model.OwnerId ? "Автор обращения" : "Поддержка")</strong>
+        <small class="text-muted">@reply.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm") UTC</small>
+        <p class="mb-0 text-break" style="white-space: pre-wrap">@reply.Body</p>
+    </article>
+}
+@if (TempData["Error"] is string error)
+{
+    <p role="alert" class="alert alert-warning">@error</p>
+}
+@if (Model.Status != TicketStatus.Closed)
+{
+    <form asp-action="Reply" asp-route-id="@Model.Id" method="post" class="my-3">
+        <label for="body" class="form-label">Ответ</label>
+        <textarea id="body" name="body" rows="3" maxlength="2000" required class="form-control mb-2"></textarea>
+        <button class="btn btn-primary" type="submit">Отправить ответ</button>
+    </form>
+    @if (admin)
+    {
+        <form asp-action="Close" asp-route-id="@Model.Id" method="post">
+            <button class="btn btn-outline-secondary" type="submit">Закрыть обращение</button>
+        </form>
+    }
+}

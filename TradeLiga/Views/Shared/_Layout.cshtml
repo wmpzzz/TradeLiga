@@ -1,5 +1,5 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="ru">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,21 +11,38 @@
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-xl navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
                 <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">TradeLiga</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainMenu" aria-controls="mainMenu"
+                        aria-expanded="false" aria-label="Открыть или закрыть меню">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                <div id="mainMenu" class="navbar-collapse collapse justify-content-between">
+                    @{ var admin = User.IsInRole(nameof(SiteRole.Administrator)); }
                     <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Lots" asp-action="Index">Каталог</a></li>
+                        @if (admin || User.IsInRole(nameof(SiteRole.Buyer)))
+                        {
+                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Orders" asp-action="My">Мои заказы</a></li>
+                        }
+                        @if (admin || User.IsInRole(nameof(SiteRole.Seller)))
+                        {
+                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Lots" asp-action="Create">Создать лот</a></li>
+                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Orders" asp-action="Sales">Продажи</a></li>
+                        }
+                        @if (admin || User.IsInRole(nameof(SiteRole.Moderator)))
+                        {
+                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Moderation" asp-action="Index">Модерация</a></li>
+                        }
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Support" asp-action="Index">Поддержка</a></li>
+                        }
+                        @if (admin)
+                        {
+                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Admin" asp-action="Users">Пользователи</a></li>
+                        }
                     </ul>
                     <partial name="_LoginPartial" />
                 </div>
@@ -40,7 +57,7 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - TradeLiga - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; 2026 - TradeLiga - <a asp-area="" asp-controller="Home" asp-action="Privacy">Конфиденциальность</a>
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

@@ -1,0 +1,24 @@
+@using System.Security.Claims
+@model OrderChatPage
+@if (Model.HasEarlier)
+{
+    <a asp-action="Index" asp-route-id="@Model.Order.Id" asp-route-before="@Model.Messages[0].Id">Предыдущие сообщения</a>
+}
+@if (Model.Before.HasValue)
+{
+    <a asp-action="Index" asp-route-id="@Model.Order.Id">К последним сообщениям</a>
+}
+@if (Model.Messages.Count == 0)
+{
+    <p>Сообщений пока нет.</p>
+}
+@foreach (var message in Model.Messages)
+{
+    var role = message.SenderId == Model.Order.BuyerId ? "Покупатель"
+        : message.SenderId == Model.Order.Lot.SellerId ? "Продавец" : "Администратор";
+    <article class="border-bottom py-2">
+        <strong>@role@(message.SenderId == User.FindFirstValue(ClaimTypes.NameIdentifier) ? " (вы)" : "")</strong>
+        <small class="text-muted">@message.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm") UTC</small>
+        <p class="mb-0 text-break" style="white-space: pre-wrap">@message.Body</p>
+    </article>
+}

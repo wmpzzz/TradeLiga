@@ -1,0 +1,44 @@
+@using System.Security.Claims
+@model IReadOnlyList<AdminUserRow>
+@{
+    ViewData["Title"] = "Пользователи";
+    var currentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var options = new[] {
+        (SiteRole.Buyer, "Покупатель"), (SiteRole.Seller, "Продавец"),
+        (SiteRole.Moderator, "Модератор"), (SiteRole.Administrator, "Администратор")
+    };
+}
+<h1>Пользователи</h1>
+@if (TempData["Success"] is string success)
+{
+    <p class="alert alert-success" role="status">@success</p>
+}
+@if (TempData["Error"] is string error)
+{
+    <p class="alert alert-warning" role="alert">@error</p>
+}
+@foreach (var user in Model)
+{
+    <form asp-action="UpdateRoles" asp-controller="Admin" method="post" class="border rounded p-3 mb-3">
+        <input type="hidden" name="id" value="@user.Id" />
+        <input type="hidden" name="originalRoles" value="@((int)user.Roles)" />
+        <fieldset disabled="@(user.Id == currentId)">
+            <legend class="h5">@user.Email</legend>
+            @foreach (var (role, label) in options)
+            {
+                <label class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="roles" value="@role" checked="@user.Roles.HasFlag(role)" />
+                    @label
+                </label>
+            }
+            @if (user.Id != currentId)
+            {
+                <button class="btn btn-outline-primary btn-sm" type="submit">Сохранить</button>
+            }
+        </fieldset>
+        @if (user.Id == currentId)
+        {
+            <small class="text-muted">Это ваша учётная запись. Её роли может изменить другой администратор.</small>
+        }
+    </form>
+}

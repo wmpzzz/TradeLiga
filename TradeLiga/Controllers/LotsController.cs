@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using TradeLiga.Data;
 using TradeLiga.Models;
 using Microsoft.EntityFrameworkCore;
@@ -10,14 +10,9 @@ namespace TradeLiga.Controllers;
 public class LotsController : Controller
 {
     private readonly ApplicationDbContext _db;
-    private readonly UserManager<IdentityUser> _userManager;
-
-    public LotsController(
-        ApplicationDbContext db,
-        UserManager<IdentityUser> userManager)
+    public LotsController(ApplicationDbContext db)
     {
         _db = db;
-        _userManager = userManager;
     }
 
     [HttpGet]
@@ -58,7 +53,7 @@ public class LotsController : Controller
             Title = title.Trim(),
             Description = description.Trim(),
             Price = price,
-            SellerId = _userManager.GetUserId(User)!,
+            SellerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!,
             Status = LotStatus.Pending
         };
 
@@ -76,7 +71,7 @@ public class LotsController : Controller
             return NotFound();
 
         // Лот на проверке виден только автору и администрации.
-        var userId = _userManager.GetUserId(User);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (lot.Status != LotStatus.Approved &&
             lot.SellerId != userId &&
             !User.IsInRole("Moderator") &&

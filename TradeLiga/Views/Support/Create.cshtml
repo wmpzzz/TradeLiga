@@ -1,0 +1,15 @@
+@model TicketInput
+@{ ViewData["Title"] = "Новое обращение"; }
+<h1>Новое обращение</h1>
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <label asp-for="Subject" class="form-label">Тема</label>
+    <input asp-for="Subject" class="form-control" maxlength="120" required />
+    <span asp-validation-for="Subject" class="text-danger"></span>
+    <div class="my-3">
+        <label asp-for="Body" class="form-label">Ваш вопрос</label>
+        <textarea asp-for="Body" class="form-control" rows="4" maxlength="2000" required></textarea>
+        <span asp-validation-for="Body" class="text-danger"></span>
+    </div>
+    <button type="submit" class="btn btn-primary">Отправить обращение</button>
+</form>

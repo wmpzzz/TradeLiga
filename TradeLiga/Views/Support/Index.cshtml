@@ -1,0 +1,27 @@
+@model List<SupportTicket>
+@{
+    ViewData["Title"] = "Поддержка";
+    var admin = User.IsInRole(nameof(SiteRole.Administrator));
+}
+<h1>@(admin ? "Обращения в поддержку" : "Мои обращения")</h1>
+<a class="btn btn-primary mb-3" asp-action="Create">Новое обращение</a>
+@if (Model.Count == 0)
+{
+    <p>Обращений пока нет.</p>
+}
+else
+{
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Обращение</th><th>Статус</th><th>Обновлено (UTC)</th></tr></thead>
+        <tbody>
+        @foreach (var ticket in Model)
+        {
+            <tr>
+                <td><a asp-action="Details" asp-route-id="@ticket.Id">№@ticket.Id · @ticket.Subject</a></td>
+                <td>@Html.DisplayFor(_ => ticket.Status)</td>
+                <td>@ticket.UpdatedAtUtc.ToString("dd.MM.yyyy HH:mm")</td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+}

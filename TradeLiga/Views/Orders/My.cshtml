@@ -1,4 +1,4 @@
-﻿@model List<TradeLiga.Models.Order>
+@model List<TradeLiga.Models.Order>
 
 @{
     ViewData["Title"] = "Мои заказы";
@@ -16,9 +16,10 @@ else
         <thead>
             <tr>
                 <th>Лот</th>
-                <th>Цена</th>
+                <th>Демо-оплата</th>
                 <th>Статус</th>
-                <th>Дата</th>
+                <th>Дата (UTC)</th>
+                <th>Переписка</th>
             </tr>
         </thead>
         <tbody>
@@ -31,9 +32,19 @@ else
                             @order.Lot.Title
                         </a>
                     </td>
-                    <td>@order.Lot.Price</td>
-                    <td>@order.Status</td>
-                    <td>@order.CreatedAtUtc.ToLocalTime()</td>
+                    <td>
+                        @if (order.PaidAmount is decimal amount)
+                        {
+                            @amount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) <text>₽ · @(order.Status == OrderStatus.Completed ? "Перечислено продавцу" : "В резерве")</text>
+                        }
+                        else
+                        {
+                            <text>Без оплаты</text>
+                        }
+                    </td>
+                    <td>@Html.DisplayFor(_ => order.Status)</td>
+                    <td>@order.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td><a asp-controller="OrderChat" asp-action="Index" asp-route-id="@order.Id">Чат заказа №@order.Id</a></td>
                 </tr>
             }
         </tbody>

@@ -1,23 +1,32 @@
-﻿@model TradeLiga.Models.Lot
+@using System.Security.Claims
+@model TradeLiga.Models.Lot
 
 @{
     ViewData["Title"] = Model.Title;
 }
 
 <h1>@Model.Title</h1>
+@if (TempData["PaymentError"] is string message)
+{
+    <p class="alert alert-warning" role="alert">@message</p>
+}
 
 <p>@Model.Description</p>
-<p><strong>Цена:</strong> @Model.Price</p>
+<p><strong>Цена:</strong> @Model.Price.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</p>
 @if (Model.Status == TradeLiga.Models.LotStatus.Approved &&
-     User.IsInRole("Buyer"))
+     (User.IsInRole(nameof(SiteRole.Buyer)) || User.IsInRole(nameof(SiteRole.Administrator))) &&
+     Model.SellerId != User.FindFirstValue(ClaimTypes.NameIdentifier))
 {
     <form asp-controller="Orders" asp-action="Create" method="post">
         @Html.AntiForgeryToken()
         <input type="hidden" name="lotId" value="@Model.Id" />
-        <button type="submit" class="btn btn-primary">Купить</button>
+        <input type="hidden" name="purchaseToken" value="@Guid.NewGuid()" />
+        <input type="hidden" name="quotedKopecks" value="@((long)(Model.Price * 100))" />
+        <p>Сумма будет списана с демо-баланса. Продавец получит её после выполнения заказа.</p>
+        <button type="submit" class="btn btn-primary">Купить за демо-рубли</button>
     </form>
 }
-<p><strong>Статус:</strong> @Model.Status</p>
+<p><strong>Статус:</strong> @Html.DisplayFor(model => model.Status)</p>
 
 @if (Model.Status == TradeLiga.Models.LotStatus.Rejected)
 {

@@ -1,4 +1,4 @@
-﻿@model List<TradeLiga.Models.Lot>
+@model List<TradeLiga.Models.Lot>
 
 @{
     ViewData["Title"] = "Модерация лотов";
@@ -23,7 +23,7 @@ else
             <div class="card-body">
                 <h2 class="h5">@lot.Title</h2>
                 <p>@lot.Description</p>
-                <p>Цена: @lot.Price</p>
+                <p>Цена: @lot.Price.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</p>
                 <a asp-controller="Lots" asp-action="Details"
                    asp-route-id="@lot.Id">Открыть лот</a>
 

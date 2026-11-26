@@ -1,0 +1,22 @@
+@model OrderChatPage
+@{
+    ViewData["Title"] = $"Чат заказа №{Model.Order.Id}";
+}
+<h1>@ViewData["Title"]</h1>
+<p><a asp-controller="Lots" asp-action="Details" asp-route-id="@Model.Order.LotId">@Model.Order.Lot.Title</a></p>
+<section aria-label="Переписка" id="messages" data-refresh-url="@(Model.Before is null ? Url.Action("Index", new { id = Model.Order.Id, fragment = true }) : null)">
+    <partial name="_Messages" model="Model" />
+</section>
+@if (TempData["ChatError"] is string error)
+{
+    <p class="alert alert-warning" role="alert">@error</p>
+}
+<form asp-action="Send" asp-route-id="@Model.Order.Id" method="post" class="mt-3">
+    <input type="hidden" name="submissionId" value="@Guid.NewGuid()" />
+    <label class="form-label" for="body">Сообщение</label>
+    <textarea class="form-control mb-2" id="body" name="body" rows="3" maxlength="@OrderMessage.MaxLength" required></textarea>
+    <button class="btn btn-primary" type="submit">Отправить</button>
+</form>
+@section Scripts {
+    <script src="~/js/order-chat.js" asp-append-version="true"></script>
+}

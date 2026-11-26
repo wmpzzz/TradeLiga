@@ -1,13 +1,16 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 
 namespace TradeLiga.Models;
 
 public enum LotStatus
 {
-    Pending, 
+    [Display(Name = "На проверке")]
+    Pending,
+    [Display(Name = "Одобрен")]
     Approved,
-    Rejected 
+    [Display(Name = "Отклонён")]
+    Rejected
 }
 
 public class Lot
