@@ -8,7 +8,7 @@ namespace TradeLiga.ViewComponents;
 
 public class DialogsViewComponent(ApplicationDbContext db) : ViewComponent
 {
-    public async Task<IViewComponentResult> InvokeAsync(int page)
+    public async Task<IViewComponentResult> InvokeAsync(int page, string? search, ConversationKind? kind)
     {
         const int pageSize = 25;
         var userId = UserClaimsPrincipal.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -40,13 +40,23 @@ public class DialogsViewComponent(ApplicationDbContext db) : ViewComponent
                 t.UpdatedAtUtc
             });
 
-        var rows = await orders.Concat(support)
+        var conversations = orders.Concat(support);
+        if (kind.HasValue) conversations = conversations.Where(c => c.Kind == kind.Value);
+        if (!string.IsNullOrEmpty(search))
+        {
+            var escaped = search.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_");
+            var pattern = $"%{escaped}%";
+            var number = int.TryParse(search.TrimStart('#', '№'), out var id) ? id : 0;
+            conversations = conversations.Where(c => c.Id == number || EF.Functions.ILike(c.Title, pattern, "!") ||
+                (c.PeerName != null && EF.Functions.ILike(c.PeerName, pattern, "!")));
+        }
+        var rows = await conversations
             .OrderByDescending(c => c.UpdatedAtUtc).ThenBy(c => c.Kind).ThenByDescending(c => c.Id)
             .Skip((page - 1) * pageSize).Take(pageSize + 1)
             .Select(c => new ConversationRow(c.Id, c.Kind, c.Title, c.Preview, c.UpdatedAtUtc, c.PeerName))
             .ToListAsync();
         var hasNext = rows.Count > pageSize;
         if (hasNext) rows.RemoveAt(pageSize);
-        return View(new ChatInbox(rows, page, hasNext));
+        return View(new ChatInbox(rows, page, hasNext, search, kind));
     }
 }

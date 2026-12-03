@@ -16,6 +16,8 @@
             <div class="container-fluid">
                 <a class="navbar-brand" asp-area="" asp-controller="Lots" asp-action="Index"><span class="brand-mark" aria-hidden="true">T</span>TradeLiga</a>
                 <form asp-controller="Lots" asp-action="Index" method="get" role="search" class="input-group catalog-search">
+                        @if (ViewData["MinPrice"] is string minPrice) { <input type="hidden" name="minPrice" value="@minPrice" /> }
+                        @if (ViewData["MaxPrice"] is string maxPrice) { <input type="hidden" name="maxPrice" value="@maxPrice" /> }
                         @if (ViewData["Sort"] is string activeSort)
                         {
                             <input type="hidden" name="sort" value="@activeSort" />

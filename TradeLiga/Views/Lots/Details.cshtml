@@ -57,8 +57,12 @@
             {
                 <p class="alert alert-warning" role="alert">@message</p>
             }
+            @if (Model.Status == LotStatus.Approved && ViewData["CanOrder"] is false)
+            {
+                <p class="alert alert-secondary">Продажи этого продавца приостановлены.</p>
+            }
             <div class="lot-payment"><strong>Оплата с демо-баланса</strong><p>Продавец получит средства после подтверждения получения покупателем. Детали можно обсудить в чате заказа.</p></div>
-            @if (Model.Status == TradeLiga.Models.LotStatus.Approved &&
+            @if (ViewData["CanOrder"] is true &&
      (User.IsInRole(nameof(SiteRole.Buyer)) || User.IsInRole(nameof(SiteRole.Administrator))) &&
      Model.SellerId != User.FindFirstValue(ClaimTypes.NameIdentifier))
 {
@@ -71,7 +75,7 @@
         <button type="submit" class="btn lot-buy">Купить за демо-рубли</button>
     </form>
 }
-            else if (User.Identity?.IsAuthenticated != true && Model.Status == LotStatus.Approved)
+            else if (User.Identity?.IsAuthenticated != true && ViewData["CanOrder"] is true)
             {
                 <a class="btn lot-buy" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })">Войти для покупки</a>
             }

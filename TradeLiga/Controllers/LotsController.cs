@@ -18,10 +18,21 @@ public class LotsController : Controller
 
     [HttpGet]
     [Authorize(Roles = "Seller,Administrator")]
-    public IActionResult Create()
+    public async Task<IActionResult> Create() => await Editor();
+
+    private IQueryable<string> GameNames() => _db.AvailableLots.Where(l => l.Title.IndexOf(" · ") > 0)
+        .Select(l => l.Title.Substring(0, l.Title.IndexOf(" · "))).Distinct().OrderBy(name => name);
+
+    private async Task<ViewResult> Editor(Lot? lot = null)
     {
-        return View();
+        ViewData["Games"] = await GameNames().ToListAsync();
+        return View("Create", lot);
     }
+
+    private static string ComposeTitle(string? title, string? game) =>
+        string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(title)
+            ? title?.Trim() ?? ""
+            : $"{game.Trim()} · {title.Trim()}";
 
     [HttpGet]
     [Authorize(Roles = "Seller,Administrator")]
@@ -50,30 +61,62 @@ public class LotsController : Controller
         var lot = await RejectedLots(id).AsNoTracking().SingleOrDefaultAsync();
         if (lot is null) return NotFound();
         ViewData["Copy"] = await _db.Orders.AnyAsync(o => o.LotId == id);
-        return View("Create", lot);
+        return await Editor(lot);
     }
 
     [HttpPost]
     [Authorize(Roles = "Seller,Administrator")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Revise(int id, uint version, string title, string description, decimal price)
+    [RequestSizeLimit(LotPhotoReader.RequestLimit)]
+    public async Task<IActionResult> Revise(int id, uint version, string title, string description, decimal price,
+        List<IFormFile> photos, bool removePhotos, string? game)
     {
         var query = RejectedLots(id).Where(l => l.Version == version && !_db.Orders.Any(o => o.LotId == l.Id));
         var lot = await query.AsNoTracking().SingleOrDefaultAsync();
         if (lot is null) return NotFound();
-        if (!ValidLot(title, description, price))
+        title = ComposeTitle(title, game);
+        if (!ValidLot(title, description, price) || game?.Contains('·') == true)
         {
-            ModelState.AddModelError("", "Проверьте название, описание и цену.");
-            return View("Create", lot);
+            ModelState.AddModelError("", "Проверьте цену и описание. Игра и название вместе с разделителем должны занимать до 100 символов. В названии игры нельзя использовать «·».");
+            return await Editor(lot);
         }
+        List<LotPhoto>? replacements = null;
+        if (photos.Count > 0 && removePhotos)
+        {
+            ModelState.AddModelError("photos", "Выберите новые фотографии или удалите текущие.");
+            return await Editor(lot);
+        }
+        try
+        {
+            if (photos.Count > 0 || removePhotos) replacements = LotPhotoReader.Read(photos, 0);
+        }
+        catch (InvalidDataException ex)
+        {
+            ModelState.AddModelError("photos", ex.Message);
+            return await Editor(lot);
+        }
+        var photoCount = replacements?.Count ?? lot.PhotoCount;
+        await using var tx = await _db.Database.BeginTransactionAsync();
         var changed = await query.ExecuteUpdateAsync(update => update
+            .SetProperty(l => l.PhotoCount, photoCount)
             .SetProperty(l => l.Title, title.Trim())
             .SetProperty(l => l.Description, description.Trim())
             .SetProperty(l => l.Price, price)
             .SetProperty(l => l.Status, LotStatus.Pending)
             .SetProperty(l => l.RejectionReason, (string?)null));
         if (changed == 0)
+        {
             TempData["PhotoError"] = "Лот уже изменился. Проверьте его состояние.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (replacements is not null)
+        {
+            await _db.LotPhotos.Where(p => p.LotId == id).ExecuteDeleteAsync();
+            foreach (var photo in replacements) photo.LotId = id;
+            _db.LotPhotos.AddRange(replacements);
+            await _db.SaveChangesAsync();
+        }
+        await tx.CommitAsync();
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -83,18 +126,14 @@ public class LotsController : Controller
         price is >= 0.01m and <= 1000000m && decimal.Round(price, 2) == price;
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? q, string? game, string? sort)
+    public async Task<IActionResult> Index(string? q, string? game, string? sort, decimal? minPrice, decimal? maxPrice, int page = 1)
     {
-        var query = _db.Lots.AsNoTracking()
-            .Where(lot => lot.Status == LotStatus.Approved);
-        var games = await query.Where(l => l.Title.IndexOf(" · ") > 0)
-            .Select(l => l.Title.Substring(0, l.Title.IndexOf(" · ")))
-            .Distinct().OrderBy(name => name).ToListAsync();
-        ViewData["Games"] = games;
+        var query = _db.AvailableLots.AsNoTracking();
+        ViewData["Games"] = await GameNames().ToListAsync();
         ViewData["Game"] = game;
         if (!string.IsNullOrEmpty(game))
             query = query.Where(l => l.Title.StartsWith(game + " · "));
-        var term = q?.Trim();
+        var term = q?.Replace("\0", "").Trim();
         ViewData["Search"] = term;
         if (!string.IsNullOrEmpty(term))
         {
@@ -103,6 +142,16 @@ public class LotsController : Controller
             query = query.Where(lot => EF.Functions.ILike(lot.Title, pattern, "!") ||
                 EF.Functions.ILike(lot.Description, pattern, "!"));
         }
+        ViewData["MinPrice"] = minPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ViewData["MaxPrice"] = maxPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!ModelState.IsValid || minPrice < 0 || maxPrice < 0 || minPrice > maxPrice)
+        {
+            ViewData["FilterError"] = "Укажите корректные границы цены: минимум не должен превышать максимум.";
+            query = query.Where(l => false);
+        }
+        if (minPrice.HasValue) query = query.Where(l => l.Price >= minPrice.Value);
+        if (maxPrice.HasValue) query = query.Where(l => l.Price <= maxPrice.Value);
+
         ViewData["Sort"] = sort is "cheaper" or "pricier" ? sort : null;
         var ordered = sort switch
         {
@@ -110,7 +159,14 @@ public class LotsController : Controller
             "pricier" => query.OrderByDescending(l => l.Price).ThenByDescending(l => l.CreatedAtUtc),
             _ => query.OrderByDescending(l => l.CreatedAtUtc)
         };
-        var lots = await ordered.ThenByDescending(l => l.Id)
+        const int pageSize = 20;
+        var count = await query.CountAsync();
+        var pages = Math.Max(1, (int)Math.Ceiling(count / (double)pageSize));
+        page = Math.Clamp(page, 1, pages);
+        ViewData["Count"] = count;
+        ViewData["Page"] = page;
+        ViewData["Pages"] = pages;
+        var lots = await ordered.ThenByDescending(l => l.Id).Skip((page - 1) * pageSize).Take(pageSize)
             .ToListAsync();
 
         return View(lots);
@@ -121,13 +177,14 @@ public class LotsController : Controller
     [Authorize(Roles = "Seller,Administrator")]
     [RequestSizeLimit(LotPhotoReader.RequestLimit)]
     public async Task<IActionResult> Create(
-        string title, string description, decimal price, List<IFormFile> photos)
+        string title, string description, decimal price, List<IFormFile> photos, string? game)
     {
-        if (!ValidLot(title, description, price))
+        title = ComposeTitle(title, game);
+        if (!ValidLot(title, description, price) || game?.Contains('·') == true)
         {
             ModelState.AddModelError(
-                string.Empty, "Заполните все поля и укажите цену больше нуля.");
-            return View();
+                string.Empty, "Проверьте цену и описание. Игра и название вместе с разделителем должны занимать до 100 символов. В названии игры нельзя использовать «·».");
+            return await Editor();
         }
 
         var lot = new Lot
@@ -147,7 +204,7 @@ public class LotsController : Controller
         catch (InvalidDataException ex)
         {
             ModelState.AddModelError("photos", ex.Message);
-            return View();
+            return await Editor();
         }
         _db.Lots.Add(lot);
         await _db.SaveChangesAsync();
@@ -212,7 +269,7 @@ public class LotsController : Controller
         if (lot is null) return NotFound();
         var separator = lot.Title.IndexOf(" · ", StringComparison.Ordinal);
         var prefix = separator > 0 ? lot.Title[..(separator + 3)] : null;
-        var approved = _db.Lots.AsNoTracking().Where(l => l.Status == LotStatus.Approved);
+        var approved = _db.AvailableLots.AsNoTracking();
         var related = approved.Where(l => l.Id != id && (l.SellerId == lot.SellerId ||
             (prefix != null && l.Title.StartsWith(prefix))));
         ViewData["RelatedLots"] = await related
@@ -220,6 +277,7 @@ public class LotsController : Controller
             .ThenByDescending(l => l.CreatedAtUtc).ThenByDescending(l => l.Id)
             .Take(5).ToListAsync();
         ViewData["SellerName"] = await _db.AppUsers.Where(u => u.Id == lot.SellerId).Select(u => u.Nickname).SingleOrDefaultAsync() ?? "Продавец";
+        ViewData["CanOrder"] = lot.Status == LotStatus.Approved && await _db.ActiveSellers.AnyAsync(u => u.Id == lot.SellerId);
         ViewData["SellerLots"] = await approved.CountAsync(l => l.SellerId == lot.SellerId);
         return View(lot);
     }

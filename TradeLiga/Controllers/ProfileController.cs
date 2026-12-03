@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TradeLiga.Data;
 using TradeLiga.Services;
+using TradeLiga.Models;
+using Npgsql;
+using System.ComponentModel.DataAnnotations;
 
 namespace TradeLiga.Controllers;
 
@@ -26,6 +29,30 @@ public class ProfileController(ApplicationDbContext db) : Controller
         var bytes = await db.ProfilePhotos.Where(p => p.UserId == UserId)
             .Select(p => p.Picture).SingleOrDefaultAsync();
         return bytes is null ? NotFound() : File(bytes, "image/jpeg");
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeNickname([Required, RegularExpression(RegisterInput.NicknamePattern)] string nickname)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["ProfileError"] = "Ник должен содержать 3–24 английские буквы, цифры или подчёркивания.";
+            return RedirectToAction(nameof(Index));
+        }
+        try
+        {
+            var normalized = nickname.ToUpperInvariant();
+            await db.AppUsers.Where(u => u.Id == UserId).ExecuteUpdateAsync(update =>
+                update.SetProperty(u => u.Nickname, nickname).SetProperty(u => u.NormalizedNickname, normalized));
+            TempData["ProfileSuccess"] = "Ник обновлён.";
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation &&
+            ex.ConstraintName == "IX_AppUsers_NormalizedNickname")
+        {
+            TempData["ProfileError"] = "Этот ник уже занят.";
+        }
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]

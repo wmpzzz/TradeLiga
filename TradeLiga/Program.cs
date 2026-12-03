@@ -7,7 +7,8 @@ using TradeLiga.Data;
 using TradeLiga.Models;
 
 var importDemoLots = args is ["--seed-demo-lots"];
-var builder = WebApplication.CreateBuilder(importDemoLots ? Array.Empty<string>() : args);
+var createDemoAccounts = args is ["--seed-demo-accounts"];
+var builder = WebApplication.CreateBuilder(importDemoLots || createDemoAccounts ? Array.Empty<string>() : args);
 
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
@@ -42,9 +43,22 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             }
         };
     });
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<TradeLiga.Services.RegistrationMail>();
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
+
+if (createDemoAccounts)
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Учебные аккаунты создаются в среде Development.");
+    await using var scope = app.Services.CreateAsyncScope();
+    var services = scope.ServiceProvider;
+    await DemoAccounts.CreateAsync(services.GetRequiredService<ApplicationDbContext>(),
+        services.GetRequiredService<IPasswordHasher<AppUser>>());
+    return;
+}
 
 if (importDemoLots)
 {

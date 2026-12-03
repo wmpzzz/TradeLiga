@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TradeLiga.Data;
 using TradeLiga.Models;
+using TradeLiga.Services;
 
 namespace TradeLiga.Controllers;
 
@@ -14,9 +15,12 @@ public class AccountController : Controller
     private readonly ApplicationDbContext _db;
     private readonly IPasswordHasher<AppUser> _passwordHasher;
 
-    public AccountController(ApplicationDbContext db, IPasswordHasher<AppUser> passwordHasher)
+    private readonly RegistrationMail _mail;
+
+    public AccountController(ApplicationDbContext db, IPasswordHasher<AppUser> passwordHasher, RegistrationMail mail)
     {
         _db = db;
+        _mail = mail;
         _passwordHasher = passwordHasher;
     }
 
@@ -49,6 +53,72 @@ public class AccountController : Controller
             Roles = SiteRole.Buyer
         };
         user.PasswordHash = _passwordHasher.HashPassword(user, input.Password);
+        if (_mail.Enabled)
+        {
+            if (await _db.AppUsers.AnyAsync(u => u.NormalizedNickname == user.NormalizedNickname))
+            {
+                ModelState.AddModelError(nameof(input.Nickname), "Этот ник уже занят");
+                return View(input);
+            }
+            var (ticket, error) = await _mail.StartAsync(user, HttpContext.Connection.RemoteIpAddress, HttpContext.RequestAborted);
+            if (ticket is null)
+            {
+                ModelState.AddModelError("", error!);
+                return View(input);
+            }
+            SetRegistrationCookie(ticket);
+            return RedirectToAction(nameof(VerifyEmail));
+        }
+        return await FinishRegistration(user);
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult VerifyEmail() => View();
+
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> VerifyEmail(string? code)
+    {
+        var user = _mail.Verify(Request.Cookies[RegistrationMail.Cookie], code, out var error);
+        if (user is null)
+        {
+            ModelState.AddModelError("", error);
+            return View();
+        }
+        Response.Cookies.Delete(RegistrationMail.Cookie, new CookieOptions { Path = "/Account", Secure = true });
+        user.EmailConfirmed = true;
+        return await FinishRegistration(user);
+    }
+
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendCode()
+    {
+        var (ticket, error) = await _mail.ResendAsync(Request.Cookies[RegistrationMail.Cookie],
+            HttpContext.Connection.RemoteIpAddress, HttpContext.RequestAborted);
+        if (ticket is null)
+        {
+            ModelState.AddModelError("", error!);
+            return View("VerifyEmail");
+        }
+        SetRegistrationCookie(ticket);
+        TempData["MailNotice"] = "Отправили новый код. Проверьте последнее письмо.";
+        return RedirectToAction(nameof(VerifyEmail));
+    }
+
+    private void SetRegistrationCookie(string ticket) =>
+        Response.Cookies.Append(RegistrationMail.Cookie, ticket, new CookieOptions
+        {
+            HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax,
+            Path = "/Account", MaxAge = RegistrationMail.Lifetime
+        });
+
+    private async Task<IActionResult> FinishRegistration(AppUser user)
+    {
+        var input = new RegisterInput { Email = user.Email, Nickname = user.Nickname };
         _db.AppUsers.Add(user);
 
         try
@@ -59,13 +129,13 @@ public class AccountController : Controller
             { SqlState: "23505", ConstraintName: "IX_AppUsers_NormalizedNickname" })
         {
             ModelState.AddModelError(nameof(input.Nickname), "Этот ник уже занят");
-            return View(input);
+            return View("Register", input);
         }
         catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
             { SqlState: "23505", ConstraintName: "IX_AppUsers_NormalizedEmail" })
         {
             ModelState.AddModelError(nameof(input.Email), "Этот адрес уже зарегистрирован");
-            return View(input);
+            return View("Register", input);
         }
 
         await HttpContext.SignInAsync(

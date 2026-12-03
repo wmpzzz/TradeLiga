@@ -19,9 +19,23 @@
                 </article>
             }
         </div>
-        @if (Model.Count > Model.Items.Count)
+        @if (Model.Preview && Model.Count > Model.Items.Count)
         {
             <a asp-controller="Sellers" asp-action="Details" asp-route-id="@Model.SellerId" asp-fragment="reviews">Все отзывы (@Model.Count)</a>
+        }
+        else if (!Model.Preview && Model.Pages > 1)
+        {
+            <nav class="catalog-pages" aria-label="Страницы отзывов">
+                @if (Model.Page > 1)
+                {
+                    <a asp-controller="Sellers" asp-action="Details" asp-route-id="@Model.SellerId" asp-route-page="@Model.LotPage" asp-route-reviewPage="@(Model.Page - 1)" asp-fragment="reviews">← Назад</a>
+                }
+                <span>Страница @Model.Page из @Model.Pages</span>
+                @if (Model.Page < Model.Pages)
+                {
+                    <a asp-controller="Sellers" asp-action="Details" asp-route-id="@Model.SellerId" asp-route-page="@Model.LotPage" asp-route-reviewPage="@(Model.Page + 1)" asp-fragment="reviews">Дальше →</a>
+                }
+            </nav>
         }
     }
 </section>

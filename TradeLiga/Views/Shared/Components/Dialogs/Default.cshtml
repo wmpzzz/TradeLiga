@@ -3,6 +3,20 @@
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var selected = ViewContext.RouteData.Values["id"]?.ToString();
 }
+<form class="dialog-filter" method="get" asp-controller="Chats" asp-action="Index">
+    <input type="search" class="form-control form-control-sm" name="chatSearch" maxlength="100" value="@Model.Search"
+           placeholder="Ник, лот или номер" aria-label="Найти переписку" />
+    <div class="d-flex gap-2">
+        <select class="form-select form-select-sm" name="kind" aria-label="Тип переписки">
+            <option value="">Все переписки</option>
+            @foreach (var (value, label) in new[] { (ConversationKind.Purchase, "Покупки"), (ConversationKind.Sale, "Продажи"), (ConversationKind.Support, "Поддержка") })
+            {
+                <option value="@value" selected="@(Model.Kind == value)">@label</option>
+            }
+        </select>
+        <button class="btn btn-sm btn-outline-secondary" type="submit">Найти</button>
+    </div>
+</form>
 <nav class="dialog-scroll" aria-label="Диалоги">
 @foreach (var chat in Model.Conversations)
 {
@@ -11,7 +25,7 @@
     var active = controller == target && selected == chat.Id.ToString();
     var label = chat.Kind switch { ConversationKind.Purchase => "Продавец", ConversationKind.Sale => "Покупатель", _ => "Поддержка" };
     <a class="dialog-row @(active ? "current" : "")" aria-current="@(active ? "page" : null)" asp-controller="@target"
-       asp-action="@(support ? "Details" : "Index")" asp-route-id="@chat.Id" asp-route-page="@(Model.Page > 1 ? Model.Page : (int?)null)">
+       asp-action="@(support ? "Details" : "Index")" asp-route-id="@chat.Id" asp-route-chatSearch="@Model.Search" asp-route-kind="@Model.Kind" asp-route-page="@(Model.Page > 1 ? Model.Page : (int?)null)">
         <span class="dialog-icon @(support ? "support" : "")" aria-hidden="true">@label[0]</span>
         <span class="dialog-copy">
             <small>@(chat.PeerName ?? label) · №@chat.Id</small>
@@ -20,12 +34,12 @@
         </span>
     </a>
 }
-@if (Model.Conversations.Count == 0) { <p class="p-3 text-muted">Переписок пока нет.</p> }
+@if (Model.Conversations.Count == 0) { <p class="p-3 text-muted">@(string.IsNullOrEmpty(Model.Search) && Model.Kind is null ? "Переписок пока нет." : "Подходящих переписок нет.")</p> }
 @if (Model.Page > 1 || Model.HasNext)
 {
     <div class="d-flex gap-3 p-3">
-        @if (Model.Page > 1) { <a asp-controller="Chats" asp-action="Index" asp-route-page="@(Model.Page - 1)">Назад</a> }
-        @if (Model.HasNext) { <a asp-controller="Chats" asp-action="Index" asp-route-page="@(Model.Page + 1)">Дальше</a> }
+        @if (Model.Page > 1) { <a asp-controller="Chats" asp-action="Index" asp-route-chatSearch="@Model.Search" asp-route-kind="@Model.Kind" asp-route-page="@(Model.Page - 1)">Назад</a> }
+        @if (Model.HasNext) { <a asp-controller="Chats" asp-action="Index" asp-route-chatSearch="@Model.Search" asp-route-kind="@Model.Kind" asp-route-page="@(Model.Page + 1)">Дальше</a> }
     </div>
 }
 </nav>

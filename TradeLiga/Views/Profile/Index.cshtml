@@ -13,6 +13,16 @@
             </form>
             <div><strong class="text-break">@User.Identity?.Name</strong><p class="mb-0 text-muted">Демо-баланс: @(((decimal)ViewData["Balance"]!).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))) ₽</p></div>
         </div>
+        <details class="mb-3">
+            <summary>Изменить ник</summary>
+            <form asp-action="ChangeNickname" method="post" class="mt-2">
+                <label for="profile-nick" class="form-label">Публичный ник</label>
+                <input id="profile-nick" name="nickname" autocomplete="nickname" class="form-control mb-2"
+                    required pattern="@RegisterInput.NicknamePattern" maxlength="24" value="@User.Identity?.Name" aria-describedby="profile-nick-help" />
+                <p id="profile-nick-help" class="form-text">От 3 до 24 символов. Английские буквы, цифры и подчёркивание.</p>
+                <button class="btn btn-primary" type="submit">Сохранить ник</button>
+            </form>
+        </details>
         @if (TempData["ProfileError"] is string error)
         {
             <p class="alert alert-warning" role="alert">@error</p>

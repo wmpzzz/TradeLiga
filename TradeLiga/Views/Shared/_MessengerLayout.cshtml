@@ -1,12 +1,14 @@
 @{
     Layout = "_Layout";
     var listOnly = ViewContext.RouteData.Values["controller"]?.ToString() == "Chats";
+    var search = Context.Request.Query["chatSearch"].ToString().Replace("\0", "").Trim();
+    ConversationKind? kind = Enum.TryParse<ConversationKind>(Context.Request.Query["kind"], out var filter) && Enum.IsDefined(filter) ? filter : null;
     var page = int.TryParse(Context.Request.Query["page"], out var n) && n > 0 && n <= int.MaxValue / 25 ? n : 1;
 }
 <div class="messenger @(listOnly ? "show-list" : "show-thread")">
     <aside class="dialogs" aria-label="Список переписок">
         <header class="dialogs-head"><h1>Чаты</h1><a asp-controller="Support" asp-action="Create">Написать в поддержку</a></header>
-        @await Component.InvokeAsync("Dialogs", new { page })
+        @await Component.InvokeAsync("Dialogs", new { page, search, kind })
     </aside>
     <section class="thread" aria-label="Открытая переписка">@RenderBody()</section>
 </div>

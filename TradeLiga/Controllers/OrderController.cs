@@ -30,7 +30,7 @@ public class OrdersController : Controller
             $"""SELECT *, xmin FROM "Lots" WHERE "Id" = {lotId} FOR SHARE""")
             .AsNoTracking().SingleOrDefaultAsync();
 
-        if (lot is null || lot.Status != LotStatus.Approved)
+        if (lot is null || lot.Status != LotStatus.Approved || !await _db.ActiveSellers.AnyAsync(u => u.Id == lot.SellerId))
             return NotFound();
 
         var buyerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;

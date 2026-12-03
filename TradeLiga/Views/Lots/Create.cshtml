@@ -1,5 +1,8 @@
 @model Lot
 @{
+    var parts = Model?.Title.Split(" · ", 2);
+    var game = parts?.Length == 2 ? parts[0] : "";
+    var title = parts?.LastOrDefault();
     var copying = ViewData["Copy"] is true;
     var revising = Model is not null && !copying;
     ViewData["Title"] = revising ? "Исправить лот" : "Создать лот";
@@ -23,8 +26,19 @@
     <div asp-validation-summary="All" class="text-danger"></div>
 
     <div class="mb-3">
-        <label for="title" class="form-label">Название</label>
-        <input id="title" name="title" value="@(ViewData.ModelState.ContainsKey("title") ? Html.Value("title") : Model?.Title)" class="form-control"
+        <label for="game" class="form-label">Игра или сервис</label>
+        <input id="game" name="game" value="@(ViewData.ModelState.ContainsKey("game") ? Html.Value("game") : game)"
+               list="game-options" class="form-control" maxlength="96" placeholder="Например, Steam" />
+        <datalist id="game-options">
+            @foreach (var name in (IEnumerable<string>)ViewData["Games"]!)
+            {
+                <option value="@name"></option>
+            }
+        </datalist>
+    </div>
+    <div class="mb-3">
+        <label for="title" class="form-label">Название товара</label>
+        <input id="title" name="title" value="@(ViewData.ModelState.ContainsKey("title") ? Html.Value("title") : title)" class="form-control"
                maxlength="100" required />
     </div>
 
@@ -40,10 +54,22 @@
                min="0.01" max="1000000" step="0.01" required />
     </div>
 
-    @if (!revising)
+    @if (revising && Model!.PhotoCount > 0)
     {
-        <partial name="_PhotoInput" />
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            @for (int i = 1; i <= Model.PhotoCount; i++)
+            {
+                <img src="@Url.Action("Photo", new { id = Model.Id, position = i, thumbnail = true })"
+                     alt="Фотография @i" width="80" height="60" class="rounded object-fit-cover" />
+            }
+        </div>
+        <p class="form-text">Выбранные файлы заменят текущие фотографии. Оставьте поле пустым, чтобы сохранить их.</p>
+        <label class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="removePhotos" value="true" />
+            Удалить все текущие фотографии
+        </label>
     }
+    <partial name="_PhotoInput" />
     <button type="submit" class="btn btn-primary">Отправить на модерацию</button>
 </form>
 </section>

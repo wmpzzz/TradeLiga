@@ -1,0 +1,17 @@
+@{ ViewData["Title"] = "Подтверждение почты"; }
+<section class="account-panel">
+    <h1>Проверьте почту</h1>
+    <p>Введите шестизначный код из письма TradeLiga в этом браузере. Код действует 10 минут.</p>
+    @if (TempData["MailNotice"] is string notice) { <p class="alert alert-success" role="status">@notice</p> }
+    <form method="post" asp-action="VerifyEmail">
+        <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+        <label for="code" class="form-label">Код из письма</label>
+        <input id="code" name="code" class="form-control mb-3" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" />
+        <button class="btn btn-primary">Подтвердить и войти</button>
+    </form>
+    <form method="post" asp-action="ResendCode" class="mt-3">
+        <button type="submit" class="btn btn-outline-secondary" aria-describedby="resend-help">Отправить код ещё раз</button>
+        <small id="resend-help" class="d-block form-text">Новое письмо можно запросить через минуту.</small>
+    </form>
+    <a class="d-inline-block mt-3" asp-action="Register">Начать регистрацию заново</a>
+</section>

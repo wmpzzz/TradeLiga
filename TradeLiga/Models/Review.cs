@@ -14,4 +14,5 @@ public class Review
 }
 
 public record SellerReview(string Nickname, string Title, int Rating, string Comment, DateTime CreatedAtUtc);
-public record SellerReviews(string SellerId, int Count, double Average, List<SellerReview> Items);
+public record SellerReviews(string SellerId, int Count, double Average, List<SellerReview> Items,
+    bool Preview, int Page, int Pages, int LotPage);

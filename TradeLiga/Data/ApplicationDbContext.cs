@@ -15,6 +15,12 @@ namespace TradeLiga.Data
                 "CK_AppUsers_DemoBalance", "\"DemoBalance\" >= 0"));
         }
 
+        public IQueryable<AppUser> ActiveSellers => AppUsers.Where(u => !u.IsBlocked &&
+            (u.Roles & (SiteRole.Seller | SiteRole.Administrator)) != 0);
+
+        public IQueryable<Lot> AvailableLots => Lots.Where(l => l.Status == LotStatus.Approved &&
+            ActiveSellers.Any(s => s.Id == l.SellerId));
+
         public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
         public DbSet<Review> Reviews => Set<Review>();
         public DbSet<OrderMessage> OrderMessages => Set<OrderMessage>();
