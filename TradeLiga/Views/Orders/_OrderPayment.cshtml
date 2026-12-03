@@ -1,0 +1,15 @@
+@model Order
+@if (Model.PaidAmount is decimal amount)
+{
+    var payment = Model.Status switch
+    {
+        OrderStatus.Completed => "Перечислено продавцу",
+        OrderStatus.Cancelled => "Возвращено покупателю",
+        _ => "В резерве"
+    };
+    <span>@amount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽ · @payment</span>
+}
+else
+{
+    <span>Без оплаты</span>
+}

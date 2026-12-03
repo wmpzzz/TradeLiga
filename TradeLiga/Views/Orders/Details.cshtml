@@ -1,0 +1,113 @@
+@using System.Globalization
+@model Order
+@{
+    ViewData["Title"] = $"Сделка №{Model.Id}";
+    var completed = Model.Status == OrderStatus.Completed;
+    var cancelled = Model.Status == OrderStatus.Cancelled;
+    var delivered = Model.Status == OrderStatus.Delivered;
+    var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var canManage = User.IsInRole(nameof(SiteRole.Administrator)) ||
+        (Model.Lot.SellerId == userId && User.IsInRole(nameof(SiteRole.Seller)));
+    var status = Model.Status switch
+    {
+        OrderStatus.Completed => "Заказ завершён",
+        OrderStatus.Cancelled => "Заказ отменён",
+        OrderStatus.Delivered => "Ожидает подтверждения покупателя",
+        _ => "Заказ в работе"
+    };
+    var amount = Model.PaidAmount?.ToString("N2", CultureInfo.GetCultureInfo("ru-RU"));
+    var payment = amount is null ? "Заказ оформлен без демо-оплаты." :
+        cancelled ? "Демо-средства возвращены покупателю." : completed ? "Демо-оплата перечислена продавцу." : "Демо-средства зарезервированы до подтверждения получения.";
+}
+<article class="deal">
+    <nav class="lot-crumb" aria-label="Навигация по сделке">
+        <a asp-controller="OrderChat" asp-action="Index" asp-route-id="@Model.Id">← В переписку</a>
+        <span>Сделка №@Model.Id</span>
+    </nav>
+    <header class="deal-status">
+        <div class="deal-progress" aria-hidden="true"><i></i><i class="@(delivered || completed ? "filled" : "")"></i><i class="@(completed ? "filled" : "")"></i></div>
+        <h1>@status</h1>
+        <p>@payment</p>
+        @if (delivered && Model.BuyerId == userId)
+        {
+            <form asp-action="Confirm" asp-route-id="@Model.Id" method="post" class="mb-3">
+                <p>Убедитесь, что товар соответствует описанию.</p>
+                <button class="btn btn-primary" type="submit">Подтвердить получение</button>
+            </form>
+        }
+        @if (Model.Status == OrderStatus.New && canManage)
+        {
+            <form asp-action="Complete" asp-route-id="@Model.Id" method="post" class="mb-3">
+                <button class="btn btn-primary" type="submit">Отметить товар переданным</button>
+            </form>
+        }
+        @if ((Model.Status == OrderStatus.New || delivered) && canManage)
+        {
+            <details class="mb-3">
+                <summary>Отменить заказ</summary>
+                <form class="mt-2" asp-action="Refund" asp-route-id="@Model.Id" method="post">
+                    <p>Отмену нельзя будет отозвать.</p>
+                    <button class="btn btn-outline-danger" type="submit">@(amount is null ? "Подтвердить отмену" : $"Вернуть покупателю {amount} ₽")</button>
+                </form>
+            </details>
+        }
+        <div class="deal-actions">
+            <a asp-controller="Sellers" asp-action="Details" asp-route-id="@Model.Lot.SellerId"><b aria-hidden="true">◈</b>@ViewData["SellerName"]</a>
+            <a asp-controller="OrderChat" asp-action="Index" asp-route-id="@Model.Id"><b aria-hidden="true">✉</b>Чат сделки</a>
+        </div>
+    </header>
+    @if (TempData["ReviewError"] is string reviewError)
+    {
+        <p class="alert alert-warning" role="alert">@reviewError</p>
+    }
+    @if (Model.Review is { } review)
+    {
+        <section class="deal-box mt-3"><h2>Отзыв покупателя</h2>
+            <strong>★ @review.Rating из 5</strong><p class="review-comment">@review.Comment</p>
+        </section>
+    }
+    else if (completed && Model.BuyerId == userId)
+    {
+        <form id="review" class="deal-box mt-3" asp-action="AddReview" asp-route-id="@Model.Id" method="post">
+            <fieldset><legend class="h5">Оцените продавца</legend>
+                <div class="review-options">
+                    @for (int stars = 1; stars <= 5; stars++)
+                    {
+                        <label><input type="radio" name="rating" value="@stars" required /> @stars ★</label>
+                    }
+                </div>
+            </fieldset>
+            <label class="form-label mt-2" for="review-comment">Комментарий (по желанию)</label>
+            <textarea class="form-control mb-2" id="review-comment" name="comment" rows="2" maxlength="1000"></textarea>
+            <button type="submit" class="btn btn-primary">Оставить отзыв</button>
+        </form>
+    }
+    <div class="deal-columns">
+        <div>
+            <details class="deal-box"><summary>Описание товара</summary><p class="lot-description">@Model.Lot.Description</p></details>
+            @if (Model.Status == OrderStatus.New)
+            {
+                <section class="deal-box"><h2>Получение товара</h2><p>Договоритесь о передаче в чате этой сделки.</p></section>
+            }
+            <section class="deal-help"><h2>После покупки</h2>
+                <ol><li>Проверьте описание и уточните в чате детали заказа.</li>
+                    <li>При получении проверьте, что товар соответствует договорённости.</li>
+                    <li>Если возникла проблема, <a asp-controller="Support" asp-action="Create" asp-route-orderId="@Model.Id">напишите в поддержку по сделке №@Model.Id</a>.</li></ol>
+            </section>
+        </div>
+        <aside class="deal-item">
+            @if (Model.Lot.PhotoCount > 0)
+            {
+                <img class="deal-cover" src="@Url.Action("Photo", "Lots", new { id = Model.LotId, position = 1, thumbnail = true })" alt="@Model.Lot.Title" />
+            }
+            else
+            {
+                <div class="deal-cover lot-stage lot-poster" aria-hidden="true"><span>◈</span><strong>TradeLiga</strong></div>
+            }
+            @if (amount is not null) { <div class="offer-price">@amount ₽</div> }
+            <h2>@Model.Lot.Title</h2>
+            <a class="btn btn-outline-secondary w-100" asp-controller="Lots" asp-action="Details" asp-route-id="@Model.LotId">О товаре</a>
+            <div class="deal-record"><strong>Заказ оформлен</strong><small>@Model.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm") UTC</small></div>
+        </aside>
+    </div>
+</article>

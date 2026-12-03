@@ -1,0 +1,27 @@
+@model SellerReviews
+<section class="lot-related" id="reviews">
+    <h2>Отзывы о продавце</h2>
+    @if (Model.Count == 0)
+    {
+        <p class="text-muted">У продавца пока нет отзывов.</p>
+    }
+    else
+    {
+        <p><strong class="review-stars">★</strong> <strong>@Model.Average.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) из 5</strong> · Отзывов: @Model.Count</p>
+        <div class="seller-reviews">
+            @foreach (var review in Model.Items)
+            {
+                <article class="deal-box">
+                    <strong>@review.Nickname</strong>
+                    <div class="review-stars" aria-label="Оценка @review.Rating из 5">@(new string('★', review.Rating) + new string('☆', 5 - review.Rating))</div>
+                    @if (review.Comment.Length > 0) { <p>@review.Comment</p> }
+                    <small class="text-muted">@review.Title · @review.CreatedAtUtc.ToString("dd.MM.yyyy")</small>
+                </article>
+            }
+        </div>
+        @if (Model.Count > Model.Items.Count)
+        {
+            <a asp-controller="Sellers" asp-action="Details" asp-route-id="@Model.SellerId" asp-fragment="reviews">Все отзывы (@Model.Count)</a>
+        }
+    }
+</section>

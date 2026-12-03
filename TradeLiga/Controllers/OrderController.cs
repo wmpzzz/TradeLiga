@@ -25,7 +25,10 @@ public class OrdersController : Controller
         if (purchaseToken == Guid.Empty)
             return BadRequest("Откройте карточку лота и повторите покупку.");
 
-        var lot = await _db.Lots.FindAsync(lotId);
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        var lot = await _db.Lots.FromSqlInterpolated(
+            $"""SELECT *, xmin FROM "Lots" WHERE "Id" = {lotId} FOR SHARE""")
+            .AsNoTracking().SingleOrDefaultAsync();
 
         if (lot is null || lot.Status != LotStatus.Approved)
             return NotFound();
@@ -41,7 +44,6 @@ public class OrdersController : Controller
             return RedirectToAction("Details", "Lots", new { id = lot.Id });
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
         var order = new Order
         {
             LotId = lot.Id,
@@ -60,7 +62,9 @@ public class OrdersController : Controller
                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Orders_BuyerId_PurchaseToken" })
         {
             await transaction.RollbackAsync();
-            return RedirectToAction(nameof(My));
+            var existingId = await _db.Orders.Where(o => o.BuyerId == buyerId && o.PurchaseToken == purchaseToken)
+                .Select(o => o.Id).SingleAsync();
+            return RedirectToAction("Index", "OrderChat", new { id = existingId });
         }
 
         var debited = await _db.AppUsers.Where(u => u.Id == buyerId && u.DemoBalance >= lot.Price)
@@ -74,78 +78,141 @@ public class OrdersController : Controller
 
         await transaction.CommitAsync();
 
-        return RedirectToAction(nameof(My));
+        return RedirectToAction("Index", "OrderChat", new { id = order.Id });
     }
 
     [HttpGet]
-    [Authorize(Roles = "Buyer,Administrator")]
-    public async Task<IActionResult> My()
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Details(int id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var orders = _db.Orders.AsNoTracking().Include(o => o.Lot).Include(o => o.Review).AsQueryable();
+        if (!User.IsInRole(nameof(SiteRole.Administrator)))
+            orders = orders.Where(o => o.BuyerId == userId || o.Lot.SellerId == userId);
+
+        var order = await orders.SingleOrDefaultAsync(o => o.Id == id);
+        if (order is null) return NotFound();
+        ViewData["SellerName"] = await _db.AppUsers.Where(u => u.Id == order.Lot.SellerId).Select(u => u.Nickname).SingleOrDefaultAsync() ?? "Продавец";
+        return View(order);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddReview(int id, int rating, string? comment)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var order = await _db.Orders.Where(o => o.Id == id && o.BuyerId == userId)
+            .Select(o => new { o.Status, o.Lot.SellerId }).SingleOrDefaultAsync();
+        if (order is null) return NotFound();
+        if (order.Status != OrderStatus.Completed || order.SellerId == userId) return Forbid();
+
+        var body = comment?.Trim() ?? "";
+        if (!ModelState.IsValid || rating < 1 || rating > 5 || body.Length > 1000 || body.Contains('\0'))
+        {
+            TempData["ReviewError"] = "Выберите оценку от 1 до 5 и укажите комментарий до 1000 символов.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        _db.Reviews.Add(new Review { OrderId = id, Rating = rating, Comment = body });
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_Reviews" })
+        {
+            TempData["ReviewError"] = "Отзыв об этой покупке уже опубликован.";
+        }
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
+    public Task<IActionResult> My(OrderStatus? status)
     {
         var buyerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-
-        var orders = await _db.Orders
-            .Include(order => order.Lot)
-            .Where(order => order.BuyerId == buyerId)
-            .OrderByDescending(order => order.CreatedAtUtc)
-            .ToListAsync();
-
-        return View(orders);
+        return History(_db.Orders.Where(o => o.BuyerId == buyerId), status);
     }
 
     [HttpGet]
     [Authorize(Roles = "Seller,Administrator")]
-    public async Task<IActionResult> Sales()
+    public Task<IActionResult> Sales(OrderStatus? status)
     {
         var sellerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-
-        var query = _db.Orders
-            .Include(order => order.Lot)
-            .AsQueryable();
-
-        if (!User.IsInRole("Administrator"))
-            query = query.Where(order => order.Lot.SellerId == sellerId);
-
-        var orders = await query
-            .OrderByDescending(order => order.CreatedAtUtc)
-            .ToListAsync();
-
-        return View(orders);
+        var orders = _db.Orders.AsQueryable();
+        if (!User.IsInRole(nameof(SiteRole.Administrator)))
+            orders = orders.Where(o => o.Lot.SellerId == sellerId);
+        return History(orders, status);
     }
 
+    private async Task<IActionResult> History(IQueryable<Order> orders, OrderStatus? status)
+    {
+        if (status.HasValue && Enum.IsDefined(status.Value))
+        {
+            orders = orders.Where(o => o.Status == status.Value);
+            ViewData["Status"] = status.Value;
+        }
+        return View(await orders.AsNoTracking().Include(o => o.Lot).Include(o => o.Review)
+            .OrderByDescending(o => o.CreatedAtUtc).ThenByDescending(o => o.Id).ToListAsync());
+    }
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = "Seller,Administrator")]
     public async Task<IActionResult> Complete(int id)
     {
-        var sellerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var sellerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var orders = _db.Orders.Where(o => o.Id == id && o.Status == OrderStatus.New);
+        if (!User.IsInRole(nameof(SiteRole.Administrator)))
+            orders = orders.Where(o => o.Lot.SellerId == sellerId);
 
-        var query = _db.Orders
-            .Where(order => order.Id == id &&
-                            order.Status == OrderStatus.New);
+        await orders.ExecuteUpdateAsync(update => update.SetProperty(o => o.Status, OrderStatus.Delivered));
+        return RedirectToAction(nameof(Details), new { id });
+    }
 
-        if (!User.IsInRole("Administrator"))
-            query = query.Where(order => order.Lot.SellerId == sellerId);
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Confirm(int id)
+    {
+        var buyerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var query = _db.Orders.Where(o => o.Id == id && o.BuyerId == buyerId &&
+            o.Status == OrderStatus.Delivered);
+        return await Settle(id, query, OrderStatus.Completed);
+    }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Seller,Administrator")]
+    public async Task<IActionResult> Refund(int id)
+    {
+        var sellerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var query = _db.Orders.Where(o => o.Id == id &&
+            (o.Status == OrderStatus.New || o.Status == OrderStatus.Delivered));
+        if (!User.IsInRole(nameof(SiteRole.Administrator)))
+            query = query.Where(o => o.Lot.SellerId == sellerId);
+        return await Settle(id, query, OrderStatus.Cancelled);
+    }
+
+    private async Task<IActionResult> Settle(int id, IQueryable<Order> query, OrderStatus finalStatus)
+    {
         await using var transaction = await _db.Database.BeginTransactionAsync();
-        var payment = await query.Select(o => new { o.PaidAmount, o.Lot.SellerId }).SingleOrDefaultAsync();
+        var payment = await query.Select(o => new { o.PaidAmount, o.BuyerId, o.Lot.SellerId }).SingleOrDefaultAsync();
         if (payment is null)
-            return RedirectToAction(nameof(Sales));
+            return RedirectToAction(nameof(Details), new { id });
 
         var changed = await query.ExecuteUpdateAsync(setters =>
-            setters.SetProperty(order => order.Status, OrderStatus.Completed));
+            setters.SetProperty(order => order.Status, finalStatus));
 
         if (changed == 0)
-            return RedirectToAction(nameof(Sales));
+            return RedirectToAction(nameof(Details), new { id });
 
         if (payment.PaidAmount is decimal amount)
         {
-            var credited = await _db.AppUsers.Where(u => u.Id == payment.SellerId)
+            var recipient = finalStatus == OrderStatus.Completed ? payment.SellerId : payment.BuyerId;
+            var credited = await _db.AppUsers.Where(u => u.Id == recipient)
                 .ExecuteUpdateAsync(update => update.SetProperty(u => u.DemoBalance, u => u.DemoBalance + amount));
             if (credited == 0)
-                return Conflict("Не удалось найти счёт продавца. Заказ остался открытым.");
+                return Conflict("Не удалось найти счёт получателя. Заказ остался открытым.");
         }
         await transaction.CommitAsync();
 
-        return RedirectToAction(nameof(Sales));
+        return RedirectToAction(nameof(Details), new { id });
     }
 }

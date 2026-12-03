@@ -2,33 +2,48 @@
 
 @{
     ViewData["Title"] = "Каталог лотов";
+    ViewData["CatalogPage"] = true;
+
 }
 
-<h1>Каталог лотов</h1>
-
-@if (Model.Count == 0)
-{
-    <p>Одобренных лотов пока нет.</p>
-}
-else
-{
-    <div class="row">
-        @foreach (var lot in Model)
-        {
-            <div class="col-md-4 mb-3">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <h2 class="h5">@lot.Title</h2>
-                        <p>Цена: @lot.Price.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</p>
-                        <a asp-controller="Lots"
-                           asp-action="Details"
-                           asp-route-id="@lot.Id"
-                           class="btn btn-primary">
-                            Открыть
-                        </a>
-                    </div>
-                </div>
-            </div>
-        }
+<section class="lot-catalog" aria-labelledby="catalog-title">
+    @{
+        var game = ViewData["Game"] as string;
+        var sort = ViewData["Sort"] as string;
+        var search = ViewData["Search"] as string;
+    }
+    @if (ViewData["Games"] is List<string> games && games.Count > 0)
+    {
+        <nav class="game-strip" aria-label="Игры в каталоге">
+            <a class="game-tab theme-iris" asp-action="Index" asp-route-q="@search" asp-route-sort="@sort" aria-current="@(string.IsNullOrEmpty(game) ? "page" : null)">
+                <span class="game-tile" aria-hidden="true">▦</span><strong>Все игры</strong>
+            </a>
+            @foreach (var name in games)
+            {
+                var (theme, symbol) = GameArtwork.For(name);
+                <a class="game-tab theme-@theme" asp-action="Index" asp-route-game="@name" asp-route-q="@search" asp-route-sort="@sort" aria-current="@(name == game ? "page" : null)">
+                    <span class="game-tile" aria-hidden="true">@symbol</span><strong>@name</strong>
+                </a>
+            }
+        </nav>
+    }
+    <div class="catalog-heading">
+        <h1 id="catalog-title">@(string.IsNullOrEmpty(game) ? "Каталог лотов" : game)</h1>
+        <span aria-label="Количество лотов">@Model.Count</span>
+        <nav class="catalog-sort" aria-label="Сортировка лотов">
+            @foreach (var (value, label) in new (string?, string)[] { (null, "Новые"), ("cheaper", "Дешевле"), ("pricier", "Дороже") })
+            {
+                <a asp-action="Index" asp-route-q="@search" asp-route-game="@game" asp-route-sort="@value"
+                   aria-current="@(sort == value ? "page" : null)">@label</a>
+            }
+        </nav>
     </div>
-}
+    @if (Model.Count == 0)
+    {
+        <p>@(string.IsNullOrEmpty(ViewData["Search"] as string) ? "Одобренных лотов пока нет." : "По вашему запросу ничего не найдено.")</p>
+    }
+    else
+    {
+        @await Component.InvokeAsync("LotGrid", new { lots = Model })
+    }
+</section>

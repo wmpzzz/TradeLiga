@@ -1,0 +1,11 @@
+@using System.Security.Claims
+@model SupportTicket
+<div data-ticket-state="@Model.Status" hidden>@Html.DisplayFor(m => m.Status)</div>
+@foreach (var reply in Model.Replies)
+{
+    var mine = reply.AuthorId == User.FindFirstValue(ClaimTypes.NameIdentifier);
+    <article class="bubble @(mine ? "outgoing" : "")">
+        <strong>@reply.Author.Nickname · @(mine ? "Вы" : reply.AuthorId == Model.OwnerId ? "Автор обращения" : "Поддержка")</strong><p>@reply.Body</p>
+        <small>@reply.CreatedAtUtc.ToString("dd.MM · HH:mm") UTC</small>
+    </article>
+}

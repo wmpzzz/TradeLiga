@@ -17,6 +17,9 @@ public class Lot
 {
     public int Id { get; set; }
 
+    [Timestamp]
+    public uint Version { get; set; }
+
     [Required]
     [StringLength(100)]
     public string Title { get; set; } = string.Empty;
@@ -31,6 +34,9 @@ public class Lot
 
     [Required]
     public string SellerId { get; set; } = string.Empty;
+
+    public int PhotoCount { get; set; }
+    public List<LotPhoto> Photos { get; set; } = [];
 
     public LotStatus Status { get; set; } = LotStatus.Pending;
 

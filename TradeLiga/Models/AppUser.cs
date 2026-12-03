@@ -14,8 +14,15 @@ public enum SiteRole
 }
 
 [Index(nameof(NormalizedEmail), IsUnique = true)]
+[Index(nameof(NormalizedNickname), IsUnique = true)]
 public class AppUser
 {
+    [Required, MaxLength(24)]
+    public string Nickname { get; set; } = null!;
+
+    [Required, MaxLength(24)]
+    public string NormalizedNickname { get; set; } = null!;
+
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     [Required, MaxLength(256), EmailAddress]

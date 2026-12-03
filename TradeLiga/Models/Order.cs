@@ -10,7 +10,9 @@ public enum OrderStatus
     [Display(Name = "Выполнен")]
     Completed,
     [Display(Name = "Отменён")]
-    Cancelled
+    Cancelled,
+    [Display(Name = "Ожидает подтверждения покупателя")]
+    Delivered
 }
 
 [Index(nameof(BuyerId), nameof(PurchaseToken), IsUnique = true)]
@@ -18,6 +20,7 @@ public class Order
 {
     public int Id { get; set; }
 
+    public Review? Review { get; set; }
     public int LotId { get; set; }
     public Lot Lot { get; set; } = null!;
 

@@ -1,0 +1,7 @@
+@model List<LotCard>
+<div class="lot-grid">
+    @foreach (var card in Model)
+    {
+        <partial name="~/Views/Lots/_LotCard.cshtml" model="card" />
+    }
+</div>

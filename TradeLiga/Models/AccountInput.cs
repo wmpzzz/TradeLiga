@@ -4,6 +4,11 @@ namespace TradeLiga.Models;
 
 public class RegisterInput
 {
+    public const string NicknamePattern = "[A-Za-z0-9_]{3,24}";
+
+    [Required(ErrorMessage = "Укажите ник")]
+    [RegularExpression(NicknamePattern, ErrorMessage = "Используйте 3–24 символа из A–Z, a–z, цифр и подчёркивания.")]
+    public string Nickname { get; set; } = string.Empty;
     [Required(ErrorMessage = "Укажите электронную почту")]
     [EmailAddress(ErrorMessage = "Укажите корректную электронную почту")]
     [StringLength(256, ErrorMessage = "Адрес почты не должен превышать 256 символов")]

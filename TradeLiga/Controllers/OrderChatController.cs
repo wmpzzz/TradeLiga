@@ -31,7 +31,14 @@ public class OrderChatController(ApplicationDbContext db) : Controller
         if (order is null)
             return NotFound();
 
-        var query = db.OrderMessages.AsNoTracking().Where(m => m.OrderId == id);
+        if (!fragment)
+        {
+            var sellerViewing = order.Lot.SellerId == User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var peerId = sellerViewing ? order.BuyerId : order.Lot.SellerId;
+            ViewData["PeerName"] = await db.AppUsers.Where(u => u.Id == peerId).Select(u => u.Nickname).SingleOrDefaultAsync()
+                ?? (sellerViewing ? "Покупатель" : "Продавец");
+        }
+        var query = db.OrderMessages.AsNoTracking().Include(m => m.Sender).Where(m => m.OrderId == id);
         if (before.HasValue)
             query = query.Where(m => m.Id < before.Value);
         var messages = await query.OrderByDescending(m => m.Id).Take(PageSize + 1).ToListAsync();

@@ -35,7 +35,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             }
 
             if (context.Principal?.FindFirst("roles_mask")?.Value != ((int)user.Roles).ToString()
-                || context.Principal?.Identity?.Name != user.Email)
+                || context.Principal?.Identity?.Name != user.Nickname)
             {
                 context.ReplacePrincipal(AppAuth.CreatePrincipal(user));
                 context.ShouldRenew = true;
@@ -73,7 +73,7 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
+    pattern: "{controller=Lots}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 app.Run();

@@ -1,0 +1,13 @@
+@{
+    Layout = "_Layout";
+    var listOnly = ViewContext.RouteData.Values["controller"]?.ToString() == "Chats";
+    var page = int.TryParse(Context.Request.Query["page"], out var n) && n > 0 && n <= int.MaxValue / 25 ? n : 1;
+}
+<div class="messenger @(listOnly ? "show-list" : "show-thread")">
+    <aside class="dialogs" aria-label="Список переписок">
+        <header class="dialogs-head"><h1>Чаты</h1><a asp-controller="Support" asp-action="Create">Написать в поддержку</a></header>
+        @await Component.InvokeAsync("Dialogs", new { page })
+    </aside>
+    <section class="thread" aria-label="Открытая переписка">@RenderBody()</section>
+</div>
+@section Scripts { <script src="~/js/order-chat.js" asp-append-version="true"></script> }

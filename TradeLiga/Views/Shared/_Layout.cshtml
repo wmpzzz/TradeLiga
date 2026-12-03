@@ -4,47 +4,67 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - TradeLiga</title>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/TradeLiga.styles.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@(ViewData["CatalogPage"] is true ? "catalog-page" : null)">
     <header>
-        <nav class="navbar navbar-expand-xl navbar-light bg-white border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-xl bg-body-tertiary border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">TradeLiga</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainMenu" aria-controls="mainMenu"
+                <a class="navbar-brand" asp-area="" asp-controller="Lots" asp-action="Index"><span class="brand-mark" aria-hidden="true">T</span>TradeLiga</a>
+                <form asp-controller="Lots" asp-action="Index" method="get" role="search" class="input-group catalog-search">
+                        @if (ViewData["Sort"] is string activeSort)
+                        {
+                            <input type="hidden" name="sort" value="@activeSort" />
+                        }
+                        @if (ViewData["Game"] is string activeGame)
+                        {
+                            <input type="hidden" name="game" value="@activeGame" />
+                        }
+                        <input type="search" class="form-control" name="q" value="@ViewData["Search"]" placeholder="Поиск игр и лотов" aria-label="Поиск по лотам" />
+                        <button class="btn btn-outline-secondary" type="submit" aria-label="Найти"><span class="search-glass" aria-hidden="true"></span></button>
+                </form>
+                @if (User.IsInRole(nameof(SiteRole.Seller)) || User.IsInRole(nameof(SiteRole.Moderator)) || User.IsInRole(nameof(SiteRole.Administrator)))
+                {
+                <button class="navbar-toggler ms-auto me-2" type="button" data-bs-toggle="collapse" data-bs-target="#mainMenu" aria-controls="mainMenu"
                         aria-expanded="false" aria-label="Открыть или закрыть меню">
                     <span class="navbar-toggler-icon"></span>
                 </button>
+                }
+                <div class="order-xl-last ms-xl-3 d-flex align-items-center gap-2">
+                    <button id="theme-toggle" type="button" class="btn btn-outline-secondary theme-toggle" aria-label="Тёмная тема" aria-pressed="false" title="Тёмная тема" hidden>
+                        <span aria-hidden="true">◐</span>
+                    </button>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a class="btn btn-outline-secondary" asp-controller="Chats" asp-action="Index">Чаты</a>
+                    }
+                    <partial name="_LoginPartial" />
+                </div>
                 <div id="mainMenu" class="navbar-collapse collapse justify-content-between">
                     @{ var admin = User.IsInRole(nameof(SiteRole.Administrator)); }
+
                     <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Lots" asp-action="Index">Каталог</a></li>
-                        @if (admin || User.IsInRole(nameof(SiteRole.Buyer)))
-                        {
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Orders" asp-action="My">Мои заказы</a></li>
-                        }
+
                         @if (admin || User.IsInRole(nameof(SiteRole.Seller)))
                         {
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Lots" asp-action="Create">Создать лот</a></li>
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Orders" asp-action="Sales">Продажи</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Lots" asp-action="Create">Продать</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Orders" asp-action="Sales">Продажи</a></li>
                         }
                         @if (admin || User.IsInRole(nameof(SiteRole.Moderator)))
                         {
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Moderation" asp-action="Index">Модерация</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Moderation" asp-action="Index">Модерация</a></li>
                         }
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Support" asp-action="Index">Поддержка</a></li>
-                        }
+
                         @if (admin)
                         {
-                            <li class="nav-item"><a class="nav-link text-dark" asp-controller="Admin" asp-action="Users">Пользователи</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Users">Пользователи</a></li>
                         }
                     </ul>
-                    <partial name="_LoginPartial" />
+
                 </div>
             </div>
         </nav>
@@ -62,7 +82,7 @@
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

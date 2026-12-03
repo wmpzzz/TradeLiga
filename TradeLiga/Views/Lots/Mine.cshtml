@@ -1,0 +1,32 @@
+@model List<Lot>
+@{
+    ViewData["Title"] = "Мои лоты";
+    var status = ViewData["Status"] as LotStatus?;
+}
+<section class="my-offers mx-auto">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h1>Мои лоты</h1>
+        <a class="btn btn-primary" asp-action="Create">Создать лот</a>
+    </div>
+    <nav class="catalog-sort flex-wrap mb-3" aria-label="Статус лота">
+        <a asp-action="Mine" aria-current="@(status is null ? "page" : null)">Все</a>
+        @foreach (var item in Html.GetEnumSelectList<LotStatus>())
+        {
+            <a asp-action="Mine" asp-route-status="@item.Value" aria-current="@(((int?)status)?.ToString() == item.Value ? "page" : null)">@item.Text</a>
+        }
+    </nav>
+    @if (Model.Count == 0) { <p>Здесь пока нет лотов.</p> }
+    @foreach (var lot in Model)
+    {
+        <article class="deal-box">
+            <small class="text-muted">№@lot.Id · @Html.DisplayFor(_ => lot.Status)</small>
+            <h2 class="mt-2"><a asp-action="Details" asp-route-id="@lot.Id">@lot.Title</a></h2>
+            <strong>@lot.Price.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</strong>
+            @if (lot.Status == LotStatus.Rejected)
+            {
+                <p>@lot.RejectionReason</p>
+                <a class="btn btn-outline-primary mt-3" asp-action="Revise" asp-route-id="@lot.Id">Исправить лот</a>
+            }
+        </article>
+    }
+</section>

@@ -1,19 +1,64 @@
 @using System.Security.Claims
+@using System.Globalization
 @model TradeLiga.Models.Lot
-
 @{
     ViewData["Title"] = Model.Title;
-}
+    var parts = Model.Title.Split(" · ", 2, StringSplitOptions.TrimEntries);
+    var grouped = parts.Length == 2 && parts.All(p => p.Length > 0);
+    var group = grouped ? parts[0] : "TradeLiga";
+    var title = grouped ? parts[1] : Model.Title;
+    var price = Model.Price.ToString(Model.Price == decimal.Truncate(Model.Price) ? "N0" : "N2", CultureInfo.GetCultureInfo("ru-RU"));
 
-<h1>@Model.Title</h1>
-@if (TempData["PaymentError"] is string message)
-{
-    <p class="alert alert-warning" role="alert">@message</p>
 }
-
-<p>@Model.Description</p>
-<p><strong>Цена:</strong> @Model.Price.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</p>
-@if (Model.Status == TradeLiga.Models.LotStatus.Approved &&
+<article class="lot-detail">
+    <nav class="lot-crumb" aria-label="Навигация по каталогу">
+        <a asp-action="Index">← Каталог</a><span aria-hidden="true">/</span><strong>@group</strong>
+    </nav>
+    <div class="lot-product">
+        <div class="lot-gallery">
+            @if (Model.PhotoCount > 0)
+            {
+                var cover = Url.Action("Photo", new { id = Model.Id, position = 1 });
+                <a class="lot-stage" id="lot-cover" href="@cover">
+                    <img src="@cover" alt="@title — фото 1" />
+                </a>
+                @if (Model.PhotoCount > 1)
+                {
+                    <nav class="lot-thumbs" aria-label="Фотографии лота">
+                        @for (int i = 1; i <= Model.PhotoCount; i++)
+                        {
+                            <a href="@Url.Action("Photo", new { id = Model.Id, position = i })" aria-current="@(i == 1 ? "true" : "false")">
+                                <img src="@Url.Action("Photo", new { id = Model.Id, position = i, thumbnail = true })" alt="@title — фото @i" />
+                            </a>
+                        }
+                    </nav>
+                }
+            }
+            else
+            {
+                var art = GameArtwork.For(group);
+                <div class="lot-stage offer-cover theme-@art.Theme" aria-hidden="true"><div class="offer-art"><span class="offer-mark">@art.Symbol</span><strong>@(grouped ? group : title)</strong></div></div>
+            }
+        </div>
+        <section class="lot-summary" aria-labelledby="product-name">
+            <div class="lot-amount">@price ₽</div>
+            <h1 id="product-name">@title</h1>
+            <p class="lot-state">Лот №@Model.Id · @Html.DisplayFor(m => m.Status)</p>
+            @if (Model.Status == LotStatus.Rejected)
+            {
+                <p class="alert alert-warning">Причина отклонения: @Model.RejectionReason</p>
+                @if (Model.SellerId == User.FindFirstValue(ClaimTypes.NameIdentifier) &&
+                    (User.IsInRole(nameof(SiteRole.Seller)) || User.IsInRole(nameof(SiteRole.Administrator))))
+                {
+                    <a asp-action="Revise" asp-route-id="@Model.Id" class="btn btn-primary">Исправить лот</a>
+                }
+            }
+            @if (TempData["PaymentError"] is string message)
+            {
+                <p class="alert alert-warning" role="alert">@message</p>
+            }
+            <div class="lot-payment"><strong>Оплата с демо-баланса</strong><p>Продавец получит средства после подтверждения получения покупателем. Детали можно обсудить в чате заказа.</p></div>
+            @if (Model.Status == TradeLiga.Models.LotStatus.Approved &&
      (User.IsInRole(nameof(SiteRole.Buyer)) || User.IsInRole(nameof(SiteRole.Administrator))) &&
      Model.SellerId != User.FindFirstValue(ClaimTypes.NameIdentifier))
 {
@@ -22,15 +67,60 @@
         <input type="hidden" name="lotId" value="@Model.Id" />
         <input type="hidden" name="purchaseToken" value="@Guid.NewGuid()" />
         <input type="hidden" name="quotedKopecks" value="@((long)(Model.Price * 100))" />
-        <p>Сумма будет списана с демо-баланса. Продавец получит её после выполнения заказа.</p>
-        <button type="submit" class="btn btn-primary">Купить за демо-рубли</button>
+
+        <button type="submit" class="btn lot-buy">Купить за демо-рубли</button>
     </form>
 }
-<p><strong>Статус:</strong> @Html.DisplayFor(model => model.Status)</p>
-
-@if (Model.Status == TradeLiga.Models.LotStatus.Rejected)
+            else if (User.Identity?.IsAuthenticated != true && Model.Status == LotStatus.Approved)
+            {
+                <a class="btn lot-buy" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })">Войти для покупки</a>
+            }
+        </section>
+        <div class="lot-info">
+            <h2>Описание</h2>
+            <p class="lot-description">@Model.Description</p>
+            @if (TempData["PhotoError"] is string error)
 {
-    <p class="text-danger">
-        <strong>Причина отклонения:</strong> @Model.RejectionReason
-    </p>
+    <p class="alert alert-warning">@error</p>
+}
+@if (Model.PhotoCount < TradeLiga.Services.LotPhotoReader.Limit &&
+     (User.IsInRole(nameof(SiteRole.Administrator)) || (User.IsInRole(nameof(SiteRole.Seller)) && Model.SellerId == User.FindFirstValue(ClaimTypes.NameIdentifier))))
+{
+    <details class="mb-3">
+        <summary>Добавить изображения</summary>
+        <form asp-action="AddPhotos" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="mt-2">
+            <partial name="_PhotoInput" />
+            <p>После загрузки лот отправится на проверку.</p>
+            <button type="submit" class="btn btn-outline-primary">Загрузить изображения</button>
+        </form>
+    </details>
+}
+            <h2>Продавец</h2>
+            <div class="lot-merchant"><span aria-hidden="true">◈</span><div><strong><a asp-controller="Sellers" asp-action="Details" asp-route-id="@Model.SellerId">@ViewData["SellerName"]</a></strong><small>Лотов в каталоге: @ViewData["SellerLots"]</small></div></div>
+        </div>
+    </div>
+    @await Component.InvokeAsync("SellerReviews", new { sellerId = Model.SellerId, preview = true })
+    @if (ViewData["RelatedLots"] is List<Lot> related && related.Count > 0)
+    {
+        <section class="lot-related">
+            <h2>Похожие товары</h2>
+            @await Component.InvokeAsync("LotGrid", new { lots = related })
+        </section>
+    }
+</article>
+@section Scripts {
+    <script>
+        const cover = document.querySelector("#lot-cover");
+        document.querySelectorAll(".lot-thumbs a").forEach(link => {
+            link.addEventListener("click", event => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                cover.href = link.href;
+                cover.firstElementChild.src = link.href;
+                cover.firstElementChild.alt = link.firstElementChild.alt;
+                document.querySelector('.lot-thumbs [aria-current="true"]').setAttribute("aria-current", "false");
+                link.setAttribute("aria-current", "true");
+            });
+        });
+    </script>
 }

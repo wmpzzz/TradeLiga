@@ -16,7 +16,7 @@ public class AdminController(ApplicationDbContext db) : Controller
     public async Task<IActionResult> Users()
     {
         var users = await db.AppUsers.OrderBy(u => u.NormalizedEmail)
-            .Select(u => new AdminUserRow(u.Id, u.Email, u.Roles)).ToListAsync();
+            .Select(u => new AdminUserRow(u.Id, u.Email, u.Nickname, u.Roles)).ToListAsync();
         return View(users);
     }
 

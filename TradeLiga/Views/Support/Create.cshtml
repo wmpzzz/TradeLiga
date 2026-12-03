@@ -1,15 +1,13 @@
 @model TicketInput
-@{ ViewData["Title"] = "Новое обращение"; }
-<h1>Новое обращение</h1>
-<form asp-action="Create" method="post">
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-    <label asp-for="Subject" class="form-label">Тема</label>
-    <input asp-for="Subject" class="form-control" maxlength="120" required />
-    <span asp-validation-for="Subject" class="text-danger"></span>
-    <div class="my-3">
-        <label asp-for="Body" class="form-label">Ваш вопрос</label>
-        <textarea asp-for="Body" class="form-control" rows="4" maxlength="2000" required></textarea>
-        <span asp-validation-for="Body" class="text-danger"></span>
+@{ Layout = "_MessengerLayout"; ViewData["Title"] = "Чат с поддержкой"; }
+<header class="thread-head">
+    <a class="back-dialogs" asp-controller="Chats" asp-action="Index">← Чаты</a>
+    <h2>Поддержка TradeLiga</h2>
+</header>
+<section class="thread-history"><p class="history-empty">Напишите ваш вопрос в поддержку.</p></section>
+<form class="thread-compose" asp-action="Create" method="post">
+    <div class="flex-grow-1"><div asp-validation-summary="All" class="text-danger"></div>
+        <textarea asp-for="Body" class="w-100" aria-label="Сообщение поддержке" placeholder="Сообщение…" rows="2" maxlength="2000" required></textarea>
     </div>
-    <button type="submit" class="btn btn-primary">Отправить обращение</button>
+    <button class="btn btn-primary" type="submit">Отправить</button>
 </form>

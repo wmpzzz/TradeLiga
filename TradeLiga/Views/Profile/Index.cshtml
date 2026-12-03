@@ -1,0 +1,39 @@
+@model bool
+@{ ViewData["Title"] = "Мой профиль"; }
+<div class="profile-page mx-auto">
+    <h1 class="h2 mb-4">Мой профиль</h1>
+    <div class="card"><div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+            <form asp-action="ChangePhoto" method="post" enctype="multipart/form-data">
+                <label class="avatar-picker" title="Изменить фото профиля">
+                    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="visually-hidden" aria-label="Изменить фото профиля" onchange="if(this.files.length) this.form.requestSubmit()" />
+                    <partial name="_ProfileAvatar" model="Model" />
+                    <span aria-hidden="true">Изменить</span>
+                </label>
+            </form>
+            <div><strong class="text-break">@User.Identity?.Name</strong><p class="mb-0 text-muted">Демо-баланс: @(((decimal)ViewData["Balance"]!).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))) ₽</p></div>
+        </div>
+        @if (TempData["ProfileError"] is string error)
+        {
+            <p class="alert alert-warning" role="alert">@error</p>
+        }
+        @if (TempData["ProfileSuccess"] is string success)
+        {
+            <p class="alert alert-success" role="status">@success</p>
+        }
+
+    </div></div>
+    @if (User.IsInRole(nameof(SiteRole.Seller)) || User.IsInRole(nameof(SiteRole.Administrator)))
+    {
+        <nav class="d-flex gap-3 mt-4" aria-label="Для продавца">
+            <a asp-controller="Lots" asp-action="Mine">Мои лоты</a>
+            <a asp-controller="Orders" asp-action="Sales">Продажи</a>
+        </nav>
+    }
+    <div class="d-flex align-items-center justify-content-between mt-4">
+        <a asp-controller="Orders" asp-action="My">Мои заказы</a>
+        <form asp-controller="Account" asp-action="Logout" method="post">
+            <button type="submit" class="btn btn-outline-secondary">Выйти из аккаунта</button>
+        </form>
+    </div>
+</div>

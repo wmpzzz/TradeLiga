@@ -42,6 +42,8 @@ public class AccountController : Controller
 
         var user = new AppUser
         {
+            Nickname = input.Nickname,
+            NormalizedNickname = input.Nickname.ToUpperInvariant(),
             Email = email,
             NormalizedEmail = normalizedEmail,
             Roles = SiteRole.Buyer
@@ -53,10 +55,15 @@ public class AccountController : Controller
         {
             await _db.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+            { SqlState: "23505", ConstraintName: "IX_AppUsers_NormalizedNickname" })
         {
-            if (!await _db.AppUsers.AnyAsync(u => u.NormalizedEmail == normalizedEmail))
-                throw;
+            ModelState.AddModelError(nameof(input.Nickname), "Этот ник уже занят");
+            return View(input);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+            { SqlState: "23505", ConstraintName: "IX_AppUsers_NormalizedEmail" })
+        {
             ModelState.AddModelError(nameof(input.Email), "Этот адрес уже зарегистрирован");
             return View(input);
         }
@@ -64,7 +71,7 @@ public class AccountController : Controller
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             AppAuth.CreatePrincipal(user));
-        return RedirectToAction("Index", "Home")!;
+        return RedirectToAction("Index", "Lots")!;
     }
 
     [HttpGet]
@@ -115,7 +122,7 @@ public class AccountController : Controller
 
         if (!string.IsNullOrEmpty(input.ReturnUrl) && Url.IsLocalUrl(input.ReturnUrl))
             return LocalRedirect(input.ReturnUrl);
-        return RedirectToAction("Index", "Home")!;
+        return RedirectToAction("Index", "Lots")!;
     }
 
     [HttpPost]
@@ -124,7 +131,7 @@ public class AccountController : Controller
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        return RedirectToAction("Index", "Home")!;
+        return RedirectToAction("Index", "Lots")!;
     }
 
     [HttpGet]

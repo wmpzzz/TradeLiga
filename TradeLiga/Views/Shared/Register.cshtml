@@ -8,6 +8,12 @@
     @Html.AntiForgeryToken()
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
     <div class="mb-3">
+        <label asp-for="Nickname" class="form-label">Ник</label>
+        <input asp-for="Nickname" class="form-control" autocomplete="nickname" pattern="@RegisterInput.NicknamePattern" minlength="3" maxlength="24" required aria-describedby="nickname-help" />
+        <small id="nickname-help" class="form-text">От 3 до 24 символов. Английские буквы, цифры и подчёркивание. Например, Player_7.</small>
+        <span asp-validation-for="Nickname" class="text-danger d-block"></span>
+    </div>
+    <div class="mb-3">
         <label asp-for="Email" class="form-label">Электронная почта</label>
         <input asp-for="Email" class="form-control" autocomplete="email" />
         <span asp-validation-for="Email" class="text-danger"></span>

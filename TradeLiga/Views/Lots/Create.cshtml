@@ -1,30 +1,49 @@
+@model Lot
 @{
-    ViewData["Title"] = "Создать лот";
+    var copying = ViewData["Copy"] is true;
+    var revising = Model is not null && !copying;
+    ViewData["Title"] = revising ? "Исправить лот" : "Создать лот";
 }
-
-<h1>Создать лот</h1>
-<p>После создания лот отправится модератору на проверку.</p>
-
-<form asp-controller="Lots" asp-action="Create" method="post">
+<section class="lot-editor mx-auto">
+<a asp-action="Mine">← Мои лоты</a>
+<h1 class="mt-3">@ViewData["Title"]</h1>
+@if (revising)
+{
+    <p class="alert alert-warning">Причина отклонения: @Model!.RejectionReason</p>
+}
+@if (copying)
+{
+    <p class="alert alert-info">У этого лота уже есть заказы. Исправления будут опубликованы как новый лот. Прикрепите фотографии заново.</p>
+}
+<form asp-controller="Lots" asp-action="@(revising ? "Revise" : "Create")" asp-route-id="@(revising ? Model?.Id : null)" method="post" enctype="multipart/form-data">
+    @if (revising)
+    {
+        <input type="hidden" name="version" value="@Model!.Version" />
+    }
     <div asp-validation-summary="All" class="text-danger"></div>
 
     <div class="mb-3">
         <label for="title" class="form-label">Название</label>
-        <input id="title" name="title" class="form-control"
+        <input id="title" name="title" value="@(ViewData.ModelState.ContainsKey("title") ? Html.Value("title") : Model?.Title)" class="form-control"
                maxlength="100" required />
     </div>
 
     <div class="mb-3">
         <label for="description" class="form-label">Описание</label>
         <textarea id="description" name="description" class="form-control"
-                  maxlength="2000" rows="5" required></textarea>
+                  maxlength="2000" rows="5" required>@(ViewData.ModelState.ContainsKey("description") ? Html.Value("description") : Model?.Description)</textarea>
     </div>
 
     <div class="mb-3">
         <label for="price" class="form-label">Цена, ₽</label>
-        <input id="price" name="price" type="number" class="form-control"
+        <input id="price" name="price" value="@(ViewData.ModelState.ContainsKey("price") ? Html.Value("price") : Model?.Price.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" class="form-control"
                min="0.01" max="1000000" step="0.01" required />
     </div>
 
+    @if (!revising)
+    {
+        <partial name="_PhotoInput" />
+    }
     <button type="submit" class="btn btn-primary">Отправить на модерацию</button>
 </form>
+</section>

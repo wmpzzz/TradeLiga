@@ -22,6 +22,17 @@ else
         <div class="card mb-3">
             <div class="card-body">
                 <h2 class="h5">@lot.Title</h2>
+                @if (lot.PhotoCount > 0)
+                {
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        @for (int i = 1; i <= lot.PhotoCount; i++)
+                        {
+                            <a href="@Url.Action("Photo", "Lots", new { id = lot.Id, position = i })">
+                                <img src="@Url.Action("Photo", "Lots", new { id = lot.Id, position = i, thumbnail = true })" alt="Фото @i" loading="lazy" height="90" />
+                            </a>
+                        }
+                    </div>
+                }
                 <p>@lot.Description</p>
                 <p>Цена: @lot.Price.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</p>
                 <a asp-controller="Lots" asp-action="Details"
@@ -29,6 +40,7 @@ else
 
                 <form asp-action="Approve" method="post" class="mt-3">
                     @Html.AntiForgeryToken()
+                    <input type="hidden" name="version" value="@lot.Version" />
                     <input type="hidden" name="id" value="@lot.Id" />
                     <button type="submit" class="btn btn-success">
                         Одобрить
@@ -37,6 +49,7 @@ else
 
                 <form asp-action="Reject" method="post" class="mt-2">
                     @Html.AntiForgeryToken()
+                    <input type="hidden" name="version" value="@lot.Version" />
                     <input type="hidden" name="id" value="@lot.Id" />
                     <label for="reason-@lot.Id" class="form-label">
                         Причина отклонения

@@ -53,10 +53,20 @@ namespace TradeLiga.Migrations
                     b.Property<DateTime?>("LockoutUntilUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Nickname")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<string>("NormalizedNickname")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -68,6 +78,9 @@ namespace TradeLiga.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
+                        .IsUnique();
+
+                    b.HasIndex("NormalizedNickname")
                         .IsUnique();
 
                     b.ToTable("AppUsers", t =>
@@ -92,6 +105,9 @@ namespace TradeLiga.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int>("PhotoCount")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -112,9 +128,36 @@ namespace TradeLiga.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.ToTable("Lots");
+                });
+
+            modelBuilder.Entity("TradeLiga.Models.LotPhoto", b =>
+                {
+                    b.Property<int>("LotId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Picture")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<byte[]>("Thumbnail")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("LotId", "Position");
+
+                    b.ToTable("LotPhotos");
                 });
 
             modelBuilder.Entity("TradeLiga.Models.Order", b =>
@@ -193,6 +236,44 @@ namespace TradeLiga.Migrations
                     b.ToTable("OrderMessages");
                 });
 
+            modelBuilder.Entity("TradeLiga.Models.ProfilePhoto", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("Picture")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("ProfilePhotos");
+                });
+
+            modelBuilder.Entity("TradeLiga.Models.Review", b =>
+                {
+                    b.Property<int>("OrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.HasKey("OrderId");
+
+                    b.ToTable("Reviews", t =>
+                        {
+                            t.HasCheckConstraint("CK_Reviews_Rating", "\"Rating\" BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("TradeLiga.Models.SupportReply", b =>
                 {
                     b.Property<int>("Id")
@@ -255,6 +336,17 @@ namespace TradeLiga.Migrations
                     b.ToTable("SupportTickets");
                 });
 
+            modelBuilder.Entity("TradeLiga.Models.LotPhoto", b =>
+                {
+                    b.HasOne("TradeLiga.Models.Lot", "Lot")
+                        .WithMany("Photos")
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lot");
+                });
+
             modelBuilder.Entity("TradeLiga.Models.Order", b =>
                 {
                     b.HasOne("TradeLiga.Models.Lot", "Lot")
@@ -285,6 +377,28 @@ namespace TradeLiga.Migrations
                     b.Navigation("Sender");
                 });
 
+            modelBuilder.Entity("TradeLiga.Models.ProfilePhoto", b =>
+                {
+                    b.HasOne("TradeLiga.Models.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TradeLiga.Models.Review", b =>
+                {
+                    b.HasOne("TradeLiga.Models.Order", "Order")
+                        .WithOne("Review")
+                        .HasForeignKey("TradeLiga.Models.Review", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("TradeLiga.Models.SupportReply", b =>
                 {
                     b.HasOne("TradeLiga.Models.AppUser", "Author")
@@ -311,6 +425,16 @@ namespace TradeLiga.Migrations
                         .IsRequired();
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("TradeLiga.Models.Lot", b =>
+                {
+                    b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("TradeLiga.Models.Order", b =>
+                {
+                    b.Navigation("Review");
                 });
 
             modelBuilder.Entity("TradeLiga.Models.SupportTicket", b =>

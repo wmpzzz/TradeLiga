@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TradeLiga.Data;
@@ -29,23 +29,23 @@ public class ModerationController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(int id)
+    public async Task<IActionResult> Approve(int id, uint version)
     {
         var changed = await _db.Lots
-            .Where(lot => lot.Id == id && lot.Status == LotStatus.Pending)
+            .Where(lot => lot.Id == id && lot.Status == LotStatus.Pending && lot.Version == version)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(lot => lot.Status, LotStatus.Approved)
                 .SetProperty(lot => lot.RejectionReason, (string?)null));
 
         if (changed == 0)
-            return NotFound();
+            TempData["Error"] = "Лот изменился. Проверьте его актуальное состояние.";
 
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reject(int id, string reason)
+    public async Task<IActionResult> Reject(int id, string reason, uint version)
     {
         if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
         {
@@ -54,13 +54,13 @@ public class ModerationController : Controller
         }
 
         var changed = await _db.Lots
-            .Where(lot => lot.Id == id && lot.Status == LotStatus.Pending)
+            .Where(lot => lot.Id == id && lot.Status == LotStatus.Pending && lot.Version == version)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(lot => lot.Status, LotStatus.Rejected)
                 .SetProperty(lot => lot.RejectionReason, reason.Trim()));
 
         if (changed == 0)
-            return NotFound();
+            TempData["Error"] = "Лот изменился. Проверьте его актуальное состояние.";
 
         return RedirectToAction(nameof(Index));
     }

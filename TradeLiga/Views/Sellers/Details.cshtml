@@ -1,0 +1,11 @@
+@model List<Lot>
+<article class="lot-detail">
+    <nav class="lot-crumb"><a asp-controller="Lots" asp-action="Index">← Каталог</a></nav>
+    <h1>@ViewData["Title"]</h1>
+    <section class="lot-related">
+        <h2>Лоты продавца · @Model.Count</h2>
+        @if (Model.Count == 0) { <p>Пока нет опубликованных лотов.</p> }
+        @await Component.InvokeAsync("LotGrid", new { lots = Model })
+    </section>
+    @await Component.InvokeAsync("SellerReviews", new { sellerId = ViewData["SellerId"], preview = false })
+</article>

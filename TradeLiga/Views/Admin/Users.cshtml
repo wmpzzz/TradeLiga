@@ -23,7 +23,7 @@
         <input type="hidden" name="id" value="@user.Id" />
         <input type="hidden" name="originalRoles" value="@((int)user.Roles)" />
         <fieldset disabled="@(user.Id == currentId)">
-            <legend class="h5">@user.Email</legend>
+            <legend class="h5">@user.Nickname</legend><p>@user.Email</p>
             @foreach (var (role, label) in options)
             {
                 <label class="form-check form-check-inline">

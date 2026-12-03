@@ -10,7 +10,7 @@ public static class AppAuth
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id),
-            new(ClaimTypes.Name, user.Email),
+            new(ClaimTypes.Name, user.Nickname),
             new(ClaimTypes.Email, user.Email),
             new("roles_mask", ((int)user.Roles).ToString())
         };
