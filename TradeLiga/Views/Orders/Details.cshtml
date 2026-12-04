@@ -102,7 +102,7 @@
             }
             else
             {
-                <div class="deal-cover lot-stage lot-poster" aria-hidden="true"><span>◈</span><strong>TradeLiga</strong></div>
+                <div class="deal-cover lot-stage"><partial name="_LotCover" model="Model.Lot" /></div>
             }
             @if (amount is not null) { <div class="offer-price">@amount ₽</div> }
             <h2>@Model.Lot.Title</h2>

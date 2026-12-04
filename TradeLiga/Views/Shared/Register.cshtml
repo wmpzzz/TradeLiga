@@ -28,6 +28,7 @@
         <input asp-for="ConfirmPassword" type="password" class="form-control" autocomplete="new-password" />
         <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
     </div>
+    <p class="form-text"><a asp-controller="Home" asp-action="Privacy">Как используются данные аккаунта</a></p>
     <button type="submit" class="btn btn-primary">Зарегистрироваться</button>
 </form>
 <p class="mt-3">Уже есть аккаунт? <a asp-action="Login">Войти</a></p>

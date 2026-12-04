@@ -29,6 +29,10 @@
                 {
                     <img src="@Url.Action("Photo", "Lots", new { id = order.LotId, position = 1, thumbnail = true })" alt="" loading="lazy" />
                 }
+                @if (order.Lot.PhotoCount == 0)
+                {
+                    <div class="history-game-cover"><partial name="_LotCover" model="order.Lot" /></div>
+                }
                 <div>
                     <small class="text-muted">№@order.Id · @order.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm") UTC</small>
                     <h2 class="h5 mt-1"><a asp-action="Details" asp-route-id="@order.Id">@order.Lot.Title</a></h2>

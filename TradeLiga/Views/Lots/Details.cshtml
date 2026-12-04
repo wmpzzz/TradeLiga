@@ -36,8 +36,7 @@
             }
             else
             {
-                var art = GameArtwork.For(group);
-                <div class="lot-stage offer-cover theme-@art.Theme" aria-hidden="true"><div class="offer-art"><span class="offer-mark">@art.Symbol</span><strong>@(grouped ? group : title)</strong></div></div>
+                <div class="lot-stage offer-cover"><partial name="_LotCover" model="Model" /></div>
             }
         </div>
         <section class="lot-summary" aria-labelledby="product-name">

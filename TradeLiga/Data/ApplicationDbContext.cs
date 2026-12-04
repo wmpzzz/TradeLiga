@@ -26,6 +26,7 @@ namespace TradeLiga.Data
         public DbSet<OrderMessage> OrderMessages => Set<OrderMessage>();
         public DbSet<ProfilePhoto> ProfilePhotos => Set<ProfilePhoto>();
         public DbSet<LotPhoto> LotPhotos => Set<LotPhoto>();
+        public DbSet<GameCategory> GameCategories => Set<GameCategory>();
         public DbSet<Lot> Lots => Set<Lot>();
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<AppUser> AppUsers => Set<AppUser>();

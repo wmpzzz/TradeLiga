@@ -27,14 +27,18 @@
 
     <div class="mb-3">
         <label for="game" class="form-label">Игра или сервис</label>
-        <input id="game" name="game" value="@(ViewData.ModelState.ContainsKey("game") ? Html.Value("game") : game)"
-               list="game-options" class="form-control" maxlength="96" placeholder="Например, Steam" />
-        <datalist id="game-options">
-            @foreach (var name in (IEnumerable<string>)ViewData["Games"]!)
+        @{
+            var selected = ViewData.ModelState.ContainsKey("game") ? Html.Value("game") : game;
+            var choices = ((List<CatalogGame>)ViewData["Games"]!).Select(g => g.Name).ToList();
+            if (game.Length > 0 && !choices.Contains(game, StringComparer.OrdinalIgnoreCase)) choices.Add(game);
+        }
+        <select id="game" name="game" class="form-select">
+            <option value="">Без категории</option>
+            @foreach (var name in choices)
             {
-                <option value="@name"></option>
+                <option value="@name" selected="@string.Equals(selected, name, StringComparison.OrdinalIgnoreCase)">@name</option>
             }
-        </datalist>
+        </select>
     </div>
     <div class="mb-3">
         <label for="title" class="form-label">Название товара</label>

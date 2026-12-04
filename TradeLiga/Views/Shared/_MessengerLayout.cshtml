@@ -10,6 +10,9 @@
         <header class="dialogs-head"><h1>Чаты</h1><a asp-controller="Support" asp-action="Create">Написать в поддержку</a></header>
         @await Component.InvokeAsync("Dialogs", new { page, search, kind })
     </aside>
-    <section class="thread" aria-label="Открытая переписка">@RenderBody()</section>
+    <section class="thread" aria-label="Открытая переписка">
+        @RenderBody()
+        <p id="chat-refresh-status" class="closed-note" role="status" hidden>Не удалось обновить сообщения. Пробуем ещё раз.</p>
+    </section>
 </div>
 @section Scripts { <script src="~/js/order-chat.js" asp-append-version="true"></script> }

@@ -11,28 +11,37 @@ namespace TradeLiga.Controllers;
 public class LotsController : Controller
 {
     private readonly ApplicationDbContext _db;
-    public LotsController(ApplicationDbContext db)
+    private readonly GameCatalog _catalog;
+    public LotsController(ApplicationDbContext db, GameCatalog catalog)
     {
         _db = db;
+        _catalog = catalog;
     }
 
     [HttpGet]
     [Authorize(Roles = "Seller,Administrator")]
     public async Task<IActionResult> Create() => await Editor();
 
-    private IQueryable<string> GameNames() => _db.AvailableLots.Where(l => l.Title.IndexOf(" · ") > 0)
-        .Select(l => l.Title.Substring(0, l.Title.IndexOf(" · "))).Distinct().OrderBy(name => name);
-
     private async Task<ViewResult> Editor(Lot? lot = null)
     {
-        ViewData["Games"] = await GameNames().ToListAsync();
+        ViewData["Games"] = await _catalog.ListAsync();
         return View("Create", lot);
     }
 
-    private static string ComposeTitle(string? title, string? game) =>
-        string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(title)
-            ? title?.Trim() ?? ""
-            : $"{game.Trim()} · {title.Trim()}";
+    private async Task<string> ComposeTitle(string? title, string? game, string? originalTitle = null)
+    {
+        title = title?.Trim() ?? "";
+        game = game?.Trim();
+        if (string.IsNullOrEmpty(game))
+        {
+            if (title.Contains(" · ")) ModelState.AddModelError("game", "Выберите категорию игры из списка.");
+            return title;
+        }
+        var selected = await _catalog.FindAsync(game);
+        if (selected == null && originalTitle?.StartsWith(game + " · ", StringComparison.Ordinal) != true)
+            ModelState.AddModelError("game", "Выберите категорию игры из списка.");
+        return title.Length == 0 ? "" : $"{selected?.Name ?? game} · {title}";
+    }
 
     [HttpGet]
     [Authorize(Roles = "Seller,Administrator")]
@@ -74,8 +83,8 @@ public class LotsController : Controller
         var query = RejectedLots(id).Where(l => l.Version == version && !_db.Orders.Any(o => o.LotId == l.Id));
         var lot = await query.AsNoTracking().SingleOrDefaultAsync();
         if (lot is null) return NotFound();
-        title = ComposeTitle(title, game);
-        if (!ValidLot(title, description, price) || game?.Contains('·') == true)
+        title = await ComposeTitle(title, game, lot.Title);
+        if (!ModelState.IsValid || !ValidLot(title, description, price))
         {
             ModelState.AddModelError("", "Проверьте цену и описание. Игра и название вместе с разделителем должны занимать до 100 символов. В названии игры нельзя использовать «·».");
             return await Editor(lot);
@@ -125,16 +134,14 @@ public class LotsController : Controller
         !string.IsNullOrWhiteSpace(description) && description.Length <= 2000 && !description.Contains((char)0) &&
         price is >= 0.01m and <= 1000000m && decimal.Round(price, 2) == price;
 
-    [HttpGet]
-    public async Task<IActionResult> Index(string? q, string? game, string? sort, decimal? minPrice, decimal? maxPrice, int page = 1)
+    private IOrderedQueryable<Lot> SearchLots(string? term, string? game, decimal? minPrice, decimal? maxPrice, string? sort)
     {
         var query = _db.AvailableLots.AsNoTracking();
-        ViewData["Games"] = await GameNames().ToListAsync();
-        ViewData["Game"] = game;
         if (!string.IsNullOrEmpty(game))
-            query = query.Where(l => l.Title.StartsWith(game + " · "));
-        var term = q?.Replace("\0", "").Trim();
-        ViewData["Search"] = term;
+        {
+            var prefix = game.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + " · %";
+            query = query.Where(l => EF.Functions.ILike(l.Title, prefix, "!"));
+        }
         if (!string.IsNullOrEmpty(term))
         {
             var escaped = term.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_");
@@ -142,34 +149,78 @@ public class LotsController : Controller
             query = query.Where(lot => EF.Functions.ILike(lot.Title, pattern, "!") ||
                 EF.Functions.ILike(lot.Description, pattern, "!"));
         }
-        ViewData["MinPrice"] = minPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        ViewData["MaxPrice"] = maxPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        if (!ModelState.IsValid || minPrice < 0 || maxPrice < 0 || minPrice > maxPrice)
-        {
-            ViewData["FilterError"] = "Укажите корректные границы цены: минимум не должен превышать максимум.";
-            query = query.Where(l => false);
-        }
         if (minPrice.HasValue) query = query.Where(l => l.Price >= minPrice.Value);
         if (maxPrice.HasValue) query = query.Where(l => l.Price <= maxPrice.Value);
 
-        ViewData["Sort"] = sort is "cheaper" or "pricier" ? sort : null;
         var ordered = sort switch
         {
             "cheaper" => query.OrderBy(l => l.Price).ThenByDescending(l => l.CreatedAtUtc),
             "pricier" => query.OrderByDescending(l => l.Price).ThenByDescending(l => l.CreatedAtUtc),
             _ => query.OrderByDescending(l => l.CreatedAtUtc)
         };
+        return ordered.ThenByDescending(l => l.Id);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Suggestions(string? q, string? game, decimal? minPrice, decimal? maxPrice, string? sort, CancellationToken cancellationToken)
+    {
+        var term = q?.Replace("\0", "").Trim();
+        if (string.IsNullOrEmpty(term) || term.Length > 200) return NoContent();
+        if (cancellationToken.IsCancellationRequested) return NoContent();
+
+        try
+        {
+            var games = await _catalog.GetAsync(cancellationToken);
+            var categories = games.Values.Where(g => g.Name.Replace('-', ' ').Contains(term.Replace('-', ' '), StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(g => g.Name.StartsWith(term, StringComparison.OrdinalIgnoreCase))
+                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase).Take(4).ToList();
+            var lots = await SearchLots(term, game, minPrice, maxPrice, sort)
+                .Select(l => new { l.Id, l.Title, l.Price, l.PhotoCount }).Take(5).ToListAsync(cancellationToken);
+            var products = lots.Select(l =>
+            {
+                var parts = l.Title.Split(" · ", 2, StringSplitOptions.TrimEntries);
+                var category = parts.Length == 2 ? games.GetValueOrDefault(parts[0]) : null;
+                var image = l.PhotoCount > 0
+                    ? Url.Action(nameof(Photo), new { id = l.Id, position = 1, thumbnail = true })
+                    : category?.ImageUrl(Url);
+                return new SearchProduct(l.Id, parts[^1], category?.Name, l.Price, image);
+            }).ToList();
+            return PartialView("_SearchSuggestions", new SearchSuggestions(categories, products));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return NoContent();
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index(string? q, string? game, string? sort, decimal? minPrice, decimal? maxPrice, int page = 1, bool fragment = false)
+    {
+        if (!fragment) ViewData["Games"] = await _catalog.ListAsync();
+        ViewData["Game"] = game;
+        var term = q?.Replace("\0", "").Trim();
+        ViewData["Search"] = term;
+        IQueryable<Lot> ordered = SearchLots(term, game, minPrice, maxPrice, sort);
+        ViewData["MinPrice"] = minPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ViewData["MaxPrice"] = maxPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!ModelState.IsValid || minPrice < 0 || maxPrice < 0 || minPrice > maxPrice)
+        {
+            ViewData["FilterError"] = "Укажите корректные границы цены: минимум не должен превышать максимум.";
+            ordered = ordered.Where(l => false);
+        }
+        ViewData["Sort"] = sort is "cheaper" or "pricier" ? sort : null;
         const int pageSize = 20;
-        var count = await query.CountAsync();
+        var count = await ordered.CountAsync();
         var pages = Math.Max(1, (int)Math.Ceiling(count / (double)pageSize));
-        page = Math.Clamp(page, 1, pages);
+        page = Math.Max(1, page);
+        if (!fragment) page = Math.Min(page, pages);
         ViewData["Count"] = count;
         ViewData["Page"] = page;
         ViewData["Pages"] = pages;
-        var lots = await ordered.ThenByDescending(l => l.Id).Skip((page - 1) * pageSize).Take(pageSize)
-            .ToListAsync();
+        List<Lot> lots = page > pages ? [] : await ordered
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
 
-        return View(lots);
+        return fragment ? PartialView("_CatalogBatch", lots) : View(lots);
     }
 
     [HttpPost]
@@ -179,8 +230,8 @@ public class LotsController : Controller
     public async Task<IActionResult> Create(
         string title, string description, decimal price, List<IFormFile> photos, string? game)
     {
-        title = ComposeTitle(title, game);
-        if (!ValidLot(title, description, price) || game?.Contains('·') == true)
+        title = await ComposeTitle(title, game);
+        if (!ModelState.IsValid || !ValidLot(title, description, price))
         {
             ModelState.AddModelError(
                 string.Empty, "Проверьте цену и описание. Игра и название вместе с разделителем должны занимать до 100 символов. В названии игры нельзя использовать «·».");

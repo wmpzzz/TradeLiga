@@ -4,6 +4,7 @@
     history.scrollTop = history.scrollHeight;
     const url = history.dataset.refreshUrl;
     if (!url) return;
+    const refreshStatus = document.getElementById("chat-refresh-status");
     let previous;
     async function refresh() {
         try {
@@ -13,6 +14,7 @@
                     location.reload();
                     return;
                 }
+                if (refreshStatus) refreshStatus.hidden = response.ok;
                 if (response.ok) {
                     const html = await response.text();
                     if (html !== previous) {
@@ -30,7 +32,9 @@
                     }
                 }
             }
-        } catch { /* Retry after a temporary network failure. */ }
+        } catch {
+            if (refreshStatus) refreshStatus.hidden = false;
+        }
         setTimeout(refresh, 5000);
     }
     setTimeout(refresh, 5000);

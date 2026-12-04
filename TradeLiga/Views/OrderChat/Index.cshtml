@@ -21,6 +21,10 @@
         {
             <img src="@Url.Action("Photo", "Lots", new { id = Model.Order.LotId, position = 1, thumbnail = true })" alt="" />
         }
+        else
+        {
+            <div class="chat-game-cover"><partial name="_LotCover" model="Model.Order.Lot" /></div>
+        }
         <span>@Model.Order.Lot.Title</span>
     </a>
 </header>

@@ -1,0 +1,34 @@
+@model SearchSuggestions
+@if (Model.Categories.Count > 0)
+{
+    <h2>Категории</h2>
+    @foreach (var game in Model.Categories)
+    {
+        <a class="search-hit" asp-controller="Lots" asp-action="Index" asp-route-game="@game.Name">
+            <span class="search-thumb" aria-hidden="true">
+                @if (game.ImageUrl(Url, banner: true) is string image) { <img src="@image" alt="" /> }
+                else { @game.Name.Substring(0, 1) }
+            </span>
+            <strong>@game.Name</strong>
+        </a>
+    }
+}
+@if (Model.Products.Count > 0)
+{
+    <h2>Лоты</h2>
+    @foreach (var item in Model.Products)
+    {
+        <a class="search-hit" asp-controller="Lots" asp-action="Details" asp-route-id="@item.Id">
+            <span class="search-thumb" aria-hidden="true">
+                @if (item.Image != null) { <img src="@item.Image" alt="" /> }
+                else { <span>№@item.Id</span> }
+            </span>
+            <span class="search-caption"><strong>@item.Title</strong><small>@item.Game</small></span>
+            <span class="search-price">@item.Price.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</span>
+        </a>
+    }
+}
+@if (Model.Categories.Count == 0 && Model.Products.Count == 0)
+{
+    <p>Совпадений не найдено</p>
+}

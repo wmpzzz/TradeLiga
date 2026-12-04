@@ -1,0 +1,18 @@
+@model List<Lot>
+@{
+    var pageNumber = (int)ViewData["Page"]!;
+    var pages = (int)ViewData["Pages"]!;
+}
+<div id="catalog-results">
+    @await Component.InvokeAsync("LotGrid", new { lots = Model })
+    @if (pageNumber < pages)
+    {
+        var next = Url.Action("Index", "Lots", new {
+            page = pageNumber + 1, game = ViewData["Game"], q = ViewData["Search"],
+            sort = ViewData["Sort"], minPrice = ViewData["MinPrice"], maxPrice = ViewData["MaxPrice"]
+        });
+        <div class="catalog-pages" style="overflow-anchor: none">
+            <a class="btn btn-outline-secondary" data-load-more href="@next">Показать ещё</a>
+        </div>
+    }
+</div>

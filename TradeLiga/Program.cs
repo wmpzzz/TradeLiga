@@ -6,9 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using TradeLiga.Data;
 using TradeLiga.Models;
 
-var importDemoLots = args is ["--seed-demo-lots"];
-var createDemoAccounts = args is ["--seed-demo-accounts"];
-var builder = WebApplication.CreateBuilder(importDemoLots || createDemoAccounts ? Array.Empty<string>() : args);
+var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
@@ -43,31 +41,12 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             }
         };
     });
+builder.Services.AddScoped<TradeLiga.Services.GameCatalog>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<TradeLiga.Services.RegistrationMail>();
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
-
-if (createDemoAccounts)
-{
-    if (!app.Environment.IsDevelopment())
-        throw new InvalidOperationException("Учебные аккаунты создаются в среде Development.");
-    await using var scope = app.Services.CreateAsyncScope();
-    var services = scope.ServiceProvider;
-    await DemoAccounts.CreateAsync(services.GetRequiredService<ApplicationDbContext>(),
-        services.GetRequiredService<IPasswordHasher<AppUser>>());
-    return;
-}
-
-if (importDemoLots)
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    var added = await DemoLots.ImportAsync(db);
-    Console.WriteLine($"Добавлено учебных лотов: {added}.");
-    return;
-}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

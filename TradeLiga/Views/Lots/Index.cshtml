@@ -10,29 +10,12 @@
     @{
         var min = ViewData["MinPrice"] as string;
         var max = ViewData["MaxPrice"] as string;
-        var current = (int)ViewData["Page"]!;
-        var pages = (int)ViewData["Pages"]!;
         var game = ViewData["Game"] as string;
         var sort = ViewData["Sort"] as string;
         var search = ViewData["Search"] as string;
     }
-    @if (ViewData["Games"] is List<string> games && games.Count > 0)
-    {
-        <nav class="game-strip" aria-label="Игры в каталоге">
-            <a class="game-tab theme-iris" asp-action="Index" asp-route-q="@search" asp-route-minPrice="@min" asp-route-maxPrice="@max" asp-route-sort="@sort" aria-current="@(string.IsNullOrEmpty(game) ? "page" : null)">
-                <span class="game-tile" aria-hidden="true">▦</span><strong>Все игры</strong>
-            </a>
-            @foreach (var name in games)
-            {
-                var (theme, symbol) = GameArtwork.For(name);
-                <a class="game-tab theme-@theme" asp-action="Index" asp-route-game="@name" asp-route-q="@search" asp-route-minPrice="@min" asp-route-maxPrice="@max" asp-route-sort="@sort" aria-current="@(name == game ? "page" : null)">
-                    <span class="game-tile" aria-hidden="true">@symbol</span><strong>@name</strong>
-                </a>
-            }
-        </nav>
-    }
     <div class="catalog-heading">
-        <h1 id="catalog-title">@(string.IsNullOrEmpty(game) ? "Каталог лотов" : game)</h1>
+        <h1 id="catalog-title">@(string.IsNullOrEmpty(game) ? "Игровые товары" : game)</h1>
         <span aria-label="Количество лотов">@ViewData["Count"]</span>
         <nav class="catalog-sort" aria-label="Сортировка лотов">
             @foreach (var (value, label) in new (string?, string)[] { (null, "Новые"), ("cheaper", "Дешевле"), ("pricier", "Дороже") })
@@ -42,16 +25,38 @@
             }
         </nav>
     </div>
-    <form method="get" asp-action="Index" class="price-range">
-        <input type="hidden" name="game" value="@game" /><input type="hidden" name="q" value="@search" /><input type="hidden" name="sort" value="@sort" />
-        <label>Цена от, ₽ <input type="number" name="minPrice" min="0" step="0.01" value="@min" class="form-control" /></label>
-        <label>до, ₽ <input type="number" name="maxPrice" min="0" step="0.01" value="@max" class="form-control" /></label>
-        <button class="btn btn-outline-secondary">Применить</button>
-        @if (min != null || max != null || ViewData["FilterError"] != null)
-        {
-            <a asp-action="Index" asp-route-game="@game" asp-route-q="@search" asp-route-sort="@sort">Сбросить цену</a>
-        }
-    </form>
+    @if (ViewData["Games"] is List<CatalogGame> games && games.Count > 0)
+    {
+        <nav class="game-strip" aria-label="Игры в каталоге">
+            <a class="game-tab" asp-action="Index" asp-route-q="@search" asp-route-minPrice="@min" asp-route-maxPrice="@max" asp-route-sort="@sort" aria-current="@(string.IsNullOrEmpty(game) ? "page" : null)">
+                Все игры
+            </a>
+            @foreach (var category in games)
+            {
+                var name = category.Name;
+                <a class="game-tab game-tile-link" asp-action="Index" asp-route-game="@name" asp-route-q="@search" asp-route-minPrice="@min" asp-route-maxPrice="@max" asp-route-sort="@sort" aria-current="@(name == game ? "page" : null)">
+                    @if (category.ImageUrl(Url, banner: true) is string banner)
+                    {
+                        <img src="@banner" alt="" width="140" height="64" />
+                    }
+                    <span>@name</span>
+                </a>
+            }
+        </nav>
+    }
+    <details class="price-filter" open="@(min != null || max != null || ViewData["FilterError"] != null)">
+        <summary>Фильтр по цене</summary>
+        <form method="get" asp-action="Index" class="price-range">
+            <input type="hidden" name="game" value="@game" /><input type="hidden" name="q" value="@search" /><input type="hidden" name="sort" value="@sort" />
+            <label>Цена от, ₽ <input type="number" name="minPrice" min="0" step="0.01" value="@min" class="form-control" /></label>
+            <label>до, ₽ <input type="number" name="maxPrice" min="0" step="0.01" value="@max" class="form-control" /></label>
+            <button class="btn btn-outline-secondary">Применить</button>
+            @if (min != null || max != null || ViewData["FilterError"] != null)
+            {
+                <a asp-action="Index" asp-route-game="@game" asp-route-q="@search" asp-route-sort="@sort">Сбросить цену</a>
+            }
+        </form>
+    </details>
     @if (ViewData["FilterError"] is string error)
     {
         <p class="text-danger" role="alert">@error</p>
@@ -59,23 +64,17 @@
     else if (Model.Count == 0)
     {
         <p>@(string.IsNullOrEmpty(search) && game == null && min == null && max == null ? "Одобренных лотов пока нет." : "По вашему запросу ничего не найдено.")</p>
+        @if (search != null || game != null || min != null || max != null)
+        {
+            <a asp-action="Index">Показать весь каталог</a>
+        }
     }
     else
     {
-        @await Component.InvokeAsync("LotGrid", new { lots = Model })
-    }
-    @if (pages > 1)
-    {
-        <nav class="catalog-pages" aria-label="Страницы каталога">
-            @if (current > 1)
-            {
-                <a asp-action="Index" asp-route-page="@(current - 1)" asp-route-game="@game" asp-route-q="@search" asp-route-sort="@sort" asp-route-minPrice="@min" asp-route-maxPrice="@max">← Назад</a>
-            }
-            <span>Страница @current из @pages</span>
-            @if (current < pages)
-            {
-                <a asp-action="Index" asp-route-page="@(current + 1)" asp-route-game="@game" asp-route-q="@search" asp-route-sort="@sort" asp-route-minPrice="@min" asp-route-maxPrice="@max">Дальше →</a>
-            }
-        </nav>
+        <partial name="_CatalogBatch" model="Model" />
+        <p id="catalog-load-status" class="text-center text-muted mt-2" role="status"></p>
     }
 </section>
+@section Scripts {
+    <script src="~/js/catalog-more.js" asp-append-version="true"></script>
+}

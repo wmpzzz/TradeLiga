@@ -1,0 +1,27 @@
+@model NewGameCategory
+@{ ViewData["Title"] = "Новая категория игр"; }
+<section class="lot-editor mx-auto">
+    <a asp-controller="Moderation" asp-action="Index">← Модерация</a>
+    <h1 class="mt-3">@ViewData["Title"]</h1>
+    @if (ViewData["StorageUnavailable"] is true)
+    {
+        <p class="alert alert-warning">Создание категорий станет доступно после настройки базы. Администратору нужно выполнить скрипт <code>Data/Sql/game-categories.sql</code>.</p>
+    }
+    else
+    {
+    <form method="post" asp-action="Create" enctype="multipart/form-data">
+        <div class="mb-3">
+            <label asp-for="Name" class="form-label">Название игры</label>
+            <input asp-for="Name" class="form-control" maxlength="96" required />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Cover" class="form-label">Обложка игры</label>
+            <input asp-for="Cover" type="file" class="form-control" accept="image/jpeg,image/png,image/webp" required aria-describedby="cover-hint" />
+            <small id="cover-hint" class="form-text">JPG, PNG или WebP до 5 МБ. Горизонтальная обложка появится в каталоге и в лотах без своего фото.</small>
+            <span asp-validation-for="Cover" class="text-danger d-block"></span>
+        </div>
+        <button class="btn btn-primary" type="submit">Создать категорию</button>
+    </form>
+    }
+</section>

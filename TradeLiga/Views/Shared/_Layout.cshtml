@@ -11,11 +11,12 @@
     <link rel="stylesheet" href="~/TradeLiga.styles.css" asp-append-version="true" />
 </head>
 <body class="@(ViewData["CatalogPage"] is true ? "catalog-page" : null)">
+    <a class="skip-main" href="#main-content">К содержанию</a>
     <header>
-        <nav class="navbar navbar-expand-xl bg-body-tertiary border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-xl bg-body-tertiary border-bottom mb-3">
             <div class="container-fluid">
                 <a class="navbar-brand" asp-area="" asp-controller="Lots" asp-action="Index"><span class="brand-mark" aria-hidden="true">T</span>TradeLiga</a>
-                <form asp-controller="Lots" asp-action="Index" method="get" role="search" class="input-group catalog-search">
+                <form asp-controller="Lots" asp-action="Index" method="get" role="search" class="input-group catalog-search" data-suggestions="@Url.Action("Suggestions", "Lots")">
                         @if (ViewData["MinPrice"] is string minPrice) { <input type="hidden" name="minPrice" value="@minPrice" /> }
                         @if (ViewData["MaxPrice"] is string maxPrice) { <input type="hidden" name="maxPrice" value="@maxPrice" /> }
                         @if (ViewData["Sort"] is string activeSort)
@@ -26,8 +27,13 @@
                         {
                             <input type="hidden" name="game" value="@activeGame" />
                         }
-                        <input type="search" class="form-control" name="q" value="@ViewData["Search"]" placeholder="Поиск игр и лотов" aria-label="Поиск по лотам" />
+                        <input type="search" autocomplete="off" aria-controls="search-panel" class="form-control" name="q" value="@ViewData["Search"]" placeholder="Поиск игр и лотов" aria-label="Поиск по лотам" />
+                        <button class="btn search-clear" hidden type="button" aria-label="Очистить поиск">×</button>
                         <button class="btn btn-outline-secondary" type="submit" aria-label="Найти"><span class="search-glass" aria-hidden="true"></span></button>
+                    <section id="search-panel" class="search-panel" aria-label="Подсказки поиска" hidden>
+                        <div data-search-items></div>
+                        <button type="submit" class="search-show-all">Показать все результаты</button>
+                    </section>
                 </form>
                 @if (User.IsInRole(nameof(SiteRole.Seller)) || User.IsInRole(nameof(SiteRole.Moderator)) || User.IsInRole(nameof(SiteRole.Administrator)))
                 {
@@ -72,7 +78,7 @@
         </nav>
     </header>
     <div class="container">
-        <main role="main" class="pb-3">
+        <main id="main-content" tabindex="-1" class="pb-3">
             @RenderBody()
         </main>
     </div>
@@ -85,6 +91,7 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 
+    <script src="~/js/search-suggestions.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

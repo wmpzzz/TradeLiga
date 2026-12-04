@@ -1,0 +1,18 @@
+@model Lot
+@inject TradeLiga.Services.GameCatalog Catalog
+@{
+    var parts = Model.Title.Split(" · ", 2, StringSplitOptions.TrimEntries);
+    var category = parts[0];
+    var game = parts.Length == 2 ? await Catalog.FindAsync(category) : null;
+}
+@if (game?.ImageUrl(Url) is string source)
+{
+    <img class="game-cover-photo" src="@source" alt="@category" decoding="async" />
+}
+else
+{
+    <div class="offer-art" aria-hidden="true">
+        <span>Лот №@Model.Id</span>
+        <strong>@category</strong>
+    </div>
+}

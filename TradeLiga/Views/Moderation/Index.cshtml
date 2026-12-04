@@ -4,7 +4,10 @@
     ViewData["Title"] = "Модерация лотов";
 }
 
-<h1>Лоты на проверке</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="m-0">Лоты на проверке</h1>
+    <a class="btn btn-primary" asp-controller="GameCategories" asp-action="Create">Создать категорию игр</a>
+</div>
 
 @if (TempData["Error"] is string error)
 {

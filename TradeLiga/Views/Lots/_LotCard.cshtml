@@ -7,16 +7,8 @@
     var grouped = parts.Length == 2 && parts.All(p => p.Length > 0);
     var group = grouped ? parts[0] : "TradeLiga";
     var title = grouped ? parts[1] : lot.Title;
-    var (theme, symbol) = GameArtwork.For(group);
 }
-<a class="offer-card theme-@theme" asp-controller="Lots" asp-action="Details" asp-route-id="@lot.Id">
-    <div class="offer-heading">
-        <span class="offer-icon" aria-hidden="true">@symbol</span>
-        <div class="offer-meta">
-            <span class="offer-group">@group</span>
-            <span class="offer-number">Лот №@lot.Id</span>
-        </div>
-    </div>
+<a class="offer-card" asp-controller="Lots" asp-action="Details" asp-route-id="@lot.Id">
     <div class="offer-cover">
         @if (lot.PhotoCount > 0)
         {
@@ -24,12 +16,10 @@
         }
         else
         {
-            <div class="offer-art" aria-hidden="true">
-                <span class="offer-mark">@symbol</span>
-                <strong>@(grouped ? group : title)</strong>
-            </div>
+            <partial name="_LotCover" model="lot" />
         }
     </div>
+    @if (grouped && lot.PhotoCount > 0) { <span class="offer-category">@group</span> }
     <span class="offer-price">@lot.Price.ToString(lot.Price == decimal.Truncate(lot.Price) ? "N0" : "N2", culture) ₽</span>
     <h2>@title</h2>
     <span class="card-seller">
