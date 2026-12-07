@@ -1,31 +1,49 @@
-@model List<Order>
+@model OrderHistory
 @{
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var sales = action == "Sales";
-    var filter = ViewData["Status"] as OrderStatus?;
+    var filter = Model.Status;
+    var filtered = filter.HasValue || !string.IsNullOrEmpty(Model.Search);
 }
 <section class="trade-history mx-auto">
     <h1>@ViewData["Title"]</h1>
+    <form method="get" asp-action="@action" role="search" class="d-flex gap-2 my-3">
+        @if (filter.HasValue)
+        {
+            <input type="hidden" name="status" value="@filter" />
+        }
+        <input type="search" class="form-control" name="q" value="@Model.Search" maxlength="200"
+               aria-label="Номер заказа или название лота" placeholder="Номер заказа или название лота" />
+        <button type="submit" class="btn btn-primary">Найти</button>
+    </form>
     <nav class="catalog-sort flex-wrap my-3" aria-label="Статус заказа">
-        <a asp-action="@action" aria-current="@(filter is null ? "page" : null)">Все</a>
+        <a asp-action="@action" asp-route-q="@Model.Search" aria-current="@(filter is null ? "page" : null)">Все</a>
         @foreach (var (state, label) in new[] { (OrderStatus.New, "В работе"), (OrderStatus.Delivered, "Переданы"), (OrderStatus.Completed, "Завершены"), (OrderStatus.Cancelled, "Отменены") })
         {
-            <a asp-action="@action" asp-route-status="@state" aria-current="@(filter == state ? "page" : null)">@label</a>
+            <a asp-action="@action" asp-route-status="@state" asp-route-q="@Model.Search" aria-current="@(filter == state ? "page" : null)">@label</a>
         }
     </nav>
-    @if (Model.Count == 0)
+    @if (filtered)
+    {
+        <a asp-action="@action">Сбросить фильтры</a>
+    }
+    @if (Model.Orders.Count == 0 && filtered)
+    {
+        <p class="mt-3">По этим условиям заказов не найдено.</p>
+    }
+    else if (Model.Orders.Count == 0)
     {
         <p>Здесь пока нет заказов.</p>
         <a asp-controller="Lots" asp-action="@(sales ? "Mine" : "Index")">@(sales ? "Мои лоты" : "Перейти в каталог")</a>
     }
-    @foreach (var order in Model)
+    @foreach (var order in Model.Orders)
     {
         var reviewDue = !sales && order.Status == OrderStatus.Completed && order.Review is null;
         var label = reviewDue ? "Оставить отзыв" :
             !sales && order.Status == OrderStatus.Delivered ? "Проверить товар" : "Открыть сделку";
         <article class="deal-box history-order">
             <div class="history-product">
-                @if (order.Lot.PhotoCount > 0 && order.Lot.Status == LotStatus.Approved)
+                @if (order.Lot.PhotoCount > 0 && order.Lot.Status is LotStatus.Approved or LotStatus.Withdrawn)
                 {
                     <img src="@Url.Action("Photo", "Lots", new { id = order.LotId, position = 1, thumbnail = true })" alt="" loading="lazy" />
                 }
@@ -53,5 +71,19 @@
                 </div>
             </div>
         </article>
+    }
+    @if (Model.Pages > 1)
+    {
+        <nav class="d-flex flex-wrap justify-content-center align-items-center gap-3 my-3" aria-label="Страницы заказов">
+            @if (Model.Page > 1)
+            {
+                <a asp-action="@action" asp-route-q="@Model.Search" asp-route-status="@filter" asp-route-page="@(Model.Page - 1)">Назад</a>
+            }
+            <span>Страница @Model.Page из @Model.Pages</span>
+            @if (Model.Page < Model.Pages)
+            {
+                <a asp-action="@action" asp-route-q="@Model.Search" asp-route-status="@filter" asp-route-page="@(Model.Page + 1)">Дальше</a>
+            }
+        </nav>
     }
 </section>

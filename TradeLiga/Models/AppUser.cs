@@ -40,6 +40,10 @@ public class AppUser
     public decimal DemoBalance { get; set; } = StartingBalance;
 
     public SiteRole Roles { get; set; } = SiteRole.Buyer;
+    public Guid? SellerRequestId { get; set; }
+    [MaxLength(400)] public string? SellerRequestFeedback { get; set; }
+    [ConcurrencyCheck]
+    public Guid? SessionStamp { get; set; }
 
     public bool EmailConfirmed { get; set; }
     public bool IsBlocked { get; set; }

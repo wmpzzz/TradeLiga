@@ -19,8 +19,23 @@ public class ProfileController(ApplicationDbContext db) : Controller
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        ViewData["Balance"] = await db.AppUsers.Where(u => u.Id == UserId).Select(u => u.DemoBalance).SingleAsync();
+        var user = await db.AppUsers.Where(u => u.Id == UserId)
+            .Select(u => new { u.DemoBalance, u.SellerRequestId, u.SellerRequestFeedback }).SingleAsync();
+        ViewData["Balance"] = user.DemoBalance;
+        ViewData["SellerRequestPending"] = user.SellerRequestId.HasValue;
+        ViewData["SellerRequestFeedback"] = user.SellerRequestFeedback;
         return View(await db.ProfilePhotos.AnyAsync(p => p.UserId == UserId));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = nameof(SiteRole.Buyer))]
+    public async Task<IActionResult> RequestSeller()
+    {
+        var requestId = Guid.NewGuid();
+        await db.AppUsers.Where(u => u.Id == UserId && !u.IsBlocked && u.SellerRequestId == null &&
+                (u.Roles & (SiteRole.Seller | SiteRole.Administrator)) == 0)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.SellerRequestId, requestId)
+                .SetProperty(u => u.SellerRequestFeedback, (string?)null));
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]

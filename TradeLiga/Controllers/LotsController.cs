@@ -28,18 +28,21 @@ public class LotsController : Controller
         return View("Create", lot);
     }
 
-    private async Task<string> ComposeTitle(string? title, string? game, string? originalTitle = null)
+    private async Task<string> ComposeTitle(string? title, string? game)
     {
         title = title?.Trim() ?? "";
         game = game?.Trim();
         if (string.IsNullOrEmpty(game))
         {
-            if (title.Contains(" · ")) ModelState.AddModelError("game", "Выберите категорию игры из списка.");
+            if (title.Contains(" · ")) ModelState.AddModelError("game", "Введите название категории в поле «Игра или сервис».");
+            return title;
+        }
+        if (game.Length > 96 || game.Contains('·') || game.Any(char.IsControl))
+        {
+            ModelState.AddModelError("game", "Введите до 96 символов без переносов строк и знака «·».");
             return title;
         }
         var selected = await _catalog.FindAsync(game);
-        if (selected == null && originalTitle?.StartsWith(game + " · ", StringComparison.Ordinal) != true)
-            ModelState.AddModelError("game", "Выберите категорию игры из списка.");
         return title.Length == 0 ? "" : $"{selected?.Name ?? game} · {title}";
     }
 
@@ -57,17 +60,36 @@ public class LotsController : Controller
         return View(await lots.OrderByDescending(l => l.CreatedAtUtc).ThenByDescending(l => l.Id).ToListAsync());
     }
 
-    private IQueryable<Lot> RejectedLots(int id)
+    private IQueryable<Lot> EditableLots(int id)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return _db.Lots.Where(l => l.Id == id && l.SellerId == userId && l.Status == LotStatus.Rejected);
+        return _db.Lots.Where(l => l.Id == id && l.SellerId == userId &&
+            (l.Status == LotStatus.Rejected || l.Status == LotStatus.Pending));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Seller,Administrator")]
+    public Task<IActionResult> Withdraw(int id, uint version) =>
+        ChangeAvailability(id, version, LotStatus.Approved, LotStatus.Withdrawn);
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Seller,Administrator")]
+    public Task<IActionResult> Resubmit(int id, uint version) =>
+        ChangeAvailability(id, version, LotStatus.Withdrawn, LotStatus.Pending);
+
+    private async Task<IActionResult> ChangeAvailability(int id, uint version, LotStatus from, LotStatus to)
+    {
+        var sellerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var changed = await _db.Lots.Where(l => l.Id == id && l.SellerId == sellerId &&
+            l.Status == from && l.Version == version)
+            .ExecuteUpdateAsync(update => update.SetProperty(l => l.Status, to));
+        if (changed == 0) TempData["PhotoError"] = "Состояние лота изменилось. Обновите карточку.";
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpGet]
     [Authorize(Roles = "Seller,Administrator")]
     public async Task<IActionResult> Revise(int id)
     {
-        var lot = await RejectedLots(id).AsNoTracking().SingleOrDefaultAsync();
+        var lot = await EditableLots(id).AsNoTracking().SingleOrDefaultAsync();
         if (lot is null) return NotFound();
         ViewData["Copy"] = await _db.Orders.AnyAsync(o => o.LotId == id);
         return await Editor(lot);
@@ -80,10 +102,16 @@ public class LotsController : Controller
     public async Task<IActionResult> Revise(int id, uint version, string title, string description, decimal price,
         List<IFormFile> photos, bool removePhotos, string? game)
     {
-        var query = RejectedLots(id).Where(l => l.Version == version && !_db.Orders.Any(o => o.LotId == l.Id));
+        var query = EditableLots(id).Where(l => l.Version == version && !_db.Orders.Any(o => o.LotId == l.Id));
         var lot = await query.AsNoTracking().SingleOrDefaultAsync();
-        if (lot is null) return NotFound();
-        title = await ComposeTitle(title, game, lot.Title);
+        if (lot is null)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!await _db.Lots.AnyAsync(l => l.Id == id && l.SellerId == userId)) return NotFound();
+            TempData["PhotoError"] = "Лот уже изменился. Откройте актуальную версию перед редактированием.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        title = await ComposeTitle(title, game);
         if (!ModelState.IsValid || !ValidLot(title, description, price))
         {
             ModelState.AddModelError("", "Проверьте цену и описание. Игра и название вместе с разделителем должны занимать до 100 символов. В названии игры нельзя использовать «·».");
@@ -275,6 +303,7 @@ public class LotsController : Controller
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             owned = owned.Where(l => l.SellerId == userId);
         }
+        owned = owned.Where(l => l.Status != LotStatus.Withdrawn);
         var count = await owned.Select(l => (int?)l.PhotoCount).SingleOrDefaultAsync();
         if (count is null) return NotFound();
         try
@@ -301,7 +330,8 @@ public class LotsController : Controller
         var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (User.IsInRole(nameof(SiteRole.Moderator)) || User.IsInRole(nameof(SiteRole.Administrator)))
             return _db.Lots;
-        return _db.Lots.Where(l => l.Status == LotStatus.Approved || l.SellerId == id);
+        return _db.Lots.Where(l => l.Status == LotStatus.Approved || l.SellerId == id ||
+            (l.Status == LotStatus.Withdrawn && _db.Orders.Any(o => o.LotId == l.Id && o.BuyerId == id)));
     }
 
     [HttpGet]

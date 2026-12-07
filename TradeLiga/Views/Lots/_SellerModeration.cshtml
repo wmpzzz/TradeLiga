@@ -1,0 +1,21 @@
+@model Lot
+@inject TradeLiga.Services.GameCatalog Catalog
+@if (Model.Status is LotStatus.Approved or LotStatus.Withdrawn)
+{
+    var withdrawn = Model.Status == LotStatus.Withdrawn;
+    <form asp-controller="Lots" asp-action="@(withdrawn ? "Resubmit" : "Withdraw")" asp-route-id="@Model.Id" method="post" class="mt-2">
+        <input type="hidden" name="version" value="@Model.Version" />
+        <button class="btn btn-outline-secondary" type="submit">@(withdrawn ? "Отправить на повторную проверку" : "Снять с продажи")</button>
+    </form>
+}
+@if (Model.Status == LotStatus.Pending)
+{
+    var proposed = await Catalog.ProposedCategoryAsync(Model.Title);
+    <p class="mb-2">@(proposed == null ? "Лот ожидает проверки модератором." : $"Сначала модератор рассмотрит категорию «{proposed}», затем проверит сам лот.")</p>
+    <a asp-controller="Lots" asp-action="Revise" asp-route-id="@Model.Id" class="btn btn-outline-primary">Редактировать лот</a>
+}
+else if (Model.Status == LotStatus.Rejected)
+{
+    <p class="alert alert-warning">Причина отклонения: @Model.RejectionReason</p>
+    <a asp-controller="Lots" asp-action="Revise" asp-route-id="@Model.Id" class="btn btn-outline-primary">Исправить лот</a>
+}

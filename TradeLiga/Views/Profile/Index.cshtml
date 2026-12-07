@@ -11,7 +11,11 @@
                     <span aria-hidden="true">Изменить</span>
                 </label>
             </form>
-            <div><strong class="text-break">@User.Identity?.Name</strong><p class="mb-0 text-muted">Демо-баланс: @(((decimal)ViewData["Balance"]!).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))) ₽</p></div>
+            <div>
+                <strong class="text-break">@User.Identity?.Name</strong>
+                <p class="mb-1 text-muted">Баланс: @(((decimal)ViewData["Balance"]!).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))) ₽</p>
+                <a asp-controller="Wallet" asp-action="Index">Пополнение и вывод</a>
+            </div>
         </div>
         <details class="mb-3">
             <summary>Изменить ник</summary>
@@ -39,6 +43,21 @@
             <a asp-controller="Lots" asp-action="Mine">Мои лоты</a>
             <a asp-controller="Orders" asp-action="Sales">Продажи</a>
         </nav>
+    }
+    else if (User.IsInRole(nameof(SiteRole.Buyer)))
+    {
+        <section class="card mt-3"><div class="card-body">
+            <h2 class="h5">Продажа товаров</h2>
+            @if (ViewData["SellerRequestPending"] is true)
+            {
+                <p class="mb-0">Заявка на роль продавца ожидает решения администратора.</p>
+            }
+            else
+            {
+                @if (ViewData["SellerRequestFeedback"] is string reason) { <p>Заявка отклонена: @reason</p> }
+                <form asp-action="RequestSeller" method="post"><button class="btn btn-primary" type="submit">Стать продавцом</button></form>
+            }
+        </div></section>
     }
     <div class="d-flex align-items-center justify-content-between mt-4">
         <a asp-controller="Orders" asp-action="My">Мои заказы</a>

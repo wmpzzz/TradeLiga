@@ -1,5 +1,6 @@
 @using System.Security.Claims
 @using System.Globalization
+@inject TradeLiga.Services.GameCatalog Catalog
 @model TradeLiga.Models.Lot
 @{
     ViewData["Title"] = Model.Title;
@@ -12,7 +13,19 @@
 }
 <article class="lot-detail">
     <nav class="lot-crumb" aria-label="Навигация по каталогу">
-        <a asp-action="Index">← Каталог</a><span aria-hidden="true">/</span><strong>@group</strong>
+        <a asp-action="Index">← Каталог</a>
+        @if (grouped)
+        {
+            <span aria-hidden="true">/</span>
+            @if (await Catalog.FindAsync(group) is { } category)
+            {
+                <a asp-action="Index" asp-route-game="@category.Name">@category.Name</a>
+            }
+            else
+            {
+                <strong>@group</strong>
+            }
+        }
     </nav>
     <div class="lot-product">
         <div class="lot-gallery">
@@ -43,14 +56,14 @@
             <div class="lot-amount">@price ₽</div>
             <h1 id="product-name">@title</h1>
             <p class="lot-state">Лот №@Model.Id · @Html.DisplayFor(m => m.Status)</p>
-            @if (Model.Status == LotStatus.Rejected)
+            @if (Model.SellerId == User.FindFirstValue(ClaimTypes.NameIdentifier) &&
+                (User.IsInRole(nameof(SiteRole.Seller)) || User.IsInRole(nameof(SiteRole.Administrator))))
+            {
+                <partial name="_SellerModeration" model="Model" />
+            }
+            else if (Model.Status == LotStatus.Rejected)
             {
                 <p class="alert alert-warning">Причина отклонения: @Model.RejectionReason</p>
-                @if (Model.SellerId == User.FindFirstValue(ClaimTypes.NameIdentifier) &&
-                    (User.IsInRole(nameof(SiteRole.Seller)) || User.IsInRole(nameof(SiteRole.Administrator))))
-                {
-                    <a asp-action="Revise" asp-route-id="@Model.Id" class="btn btn-primary">Исправить лот</a>
-                }
             }
             @if (TempData["PaymentError"] is string message)
             {
@@ -60,7 +73,7 @@
             {
                 <p class="alert alert-secondary">Продажи этого продавца приостановлены.</p>
             }
-            <div class="lot-payment"><strong>Оплата с демо-баланса</strong><p>Продавец получит средства после подтверждения получения покупателем. Детали можно обсудить в чате заказа.</p></div>
+            <div class="lot-payment"><strong>Оплата с баланса</strong><p>Продавец получит средства после подтверждения получения покупателем. Детали можно обсудить в чате заказа.</p></div>
             @if (ViewData["CanOrder"] is true &&
      (User.IsInRole(nameof(SiteRole.Buyer)) || User.IsInRole(nameof(SiteRole.Administrator))) &&
      Model.SellerId != User.FindFirstValue(ClaimTypes.NameIdentifier))
@@ -71,7 +84,7 @@
         <input type="hidden" name="purchaseToken" value="@Guid.NewGuid()" />
         <input type="hidden" name="quotedKopecks" value="@((long)(Model.Price * 100))" />
 
-        <button type="submit" class="btn lot-buy">Купить за демо-рубли</button>
+        <button type="submit" class="btn lot-buy">Купить</button>
     </form>
 }
             else if (User.Identity?.IsAuthenticated != true && ViewData["CanOrder"] is true)
@@ -86,13 +99,13 @@
 {
     <p class="alert alert-warning">@error</p>
 }
-@if (Model.PhotoCount < TradeLiga.Services.LotPhotoReader.Limit &&
+@if (Model.Status != LotStatus.Withdrawn && Model.PhotoCount < TradeLiga.Services.LotPhotoReader.Limit &&
      (User.IsInRole(nameof(SiteRole.Administrator)) || (User.IsInRole(nameof(SiteRole.Seller)) && Model.SellerId == User.FindFirstValue(ClaimTypes.NameIdentifier))))
 {
     <details class="mb-3">
         <summary>Добавить изображения</summary>
         <form asp-action="AddPhotos" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="mt-2">
-            <partial name="_PhotoInput" />
+            <partial name="_PhotoInput" model="Model.PhotoCount" />
             <p>После загрузки лот отправится на проверку.</p>
             <button type="submit" class="btn btn-outline-primary">Загрузить изображения</button>
         </form>
@@ -112,6 +125,7 @@
     }
 </article>
 @section Scripts {
+    <script src="~/js/lot-photos.js" asp-append-version="true"></script>
     <script>
         const cover = document.querySelector("#lot-cover");
         document.querySelectorAll(".lot-thumbs a").forEach(link => {

@@ -9,6 +9,7 @@
     };
 }
 <h1>Пользователи</h1>
+<p><a asp-controller="Wallet" asp-action="Queue">Заявки на пополнение и вывод</a></p>
 @if (TempData["Success"] is string success)
 {
     <p class="alert alert-success" role="status">@success</p>
@@ -19,6 +20,23 @@
 }
 @foreach (var user in Model)
 {
+    @if (user.SellerRequestId.HasValue)
+    {
+        <section class="card mb-2"><div class="card-body">
+            <h2 class="h5">Заявка на продажу · @user.Nickname</h2>
+            <form asp-action="ReviewSeller" method="post" class="mb-2">
+                <input type="hidden" name="requestId" value="@user.SellerRequestId" />
+                <button type="submit" class="btn btn-success" name="approve" value="true">Одобрить заявку</button>
+            </form>
+            <details><summary>Отклонить заявку</summary>
+                <form asp-action="ReviewSeller" method="post" class="mt-2">
+                    <input type="hidden" name="requestId" value="@user.SellerRequestId" />
+                    <label class="form-label">Причина отказа <input name="reason" maxlength="400" class="form-control" required /></label>
+                    <button class="btn btn-outline-danger" name="approve" value="false" type="submit">Отправить отказ</button>
+                </form>
+            </details>
+        </div></section>
+    }
     <form asp-action="UpdateRoles" asp-controller="Admin" method="post" class="border rounded p-3 mb-3">
         <input type="hidden" name="id" value="@user.Id" />
         <input type="hidden" name="originalRoles" value="@((int)user.Roles)" />

@@ -5,12 +5,12 @@
     var title = parts?.LastOrDefault();
     var copying = ViewData["Copy"] is true;
     var revising = Model is not null && !copying;
-    ViewData["Title"] = revising ? "Исправить лот" : "Создать лот";
+    ViewData["Title"] = !revising ? "Создать лот" : Model!.Status == LotStatus.Pending ? "Редактировать лот" : "Исправить лот";
 }
 <section class="lot-editor mx-auto">
 <a asp-action="Mine">← Мои лоты</a>
 <h1 class="mt-3">@ViewData["Title"]</h1>
-@if (revising)
+@if (revising && Model!.Status == LotStatus.Rejected)
 {
     <p class="alert alert-warning">Причина отклонения: @Model!.RejectionReason</p>
 }
@@ -32,13 +32,15 @@
             var choices = ((List<CatalogGame>)ViewData["Games"]!).Select(g => g.Name).ToList();
             if (game.Length > 0 && !choices.Contains(game, StringComparer.OrdinalIgnoreCase)) choices.Add(game);
         }
-        <select id="game" name="game" class="form-select">
-            <option value="">Без категории</option>
+        <input id="game" name="game" list="known-games" value="@selected" maxlength="96" class="form-control"
+               placeholder="Выберите игру или введите название" aria-describedby="category-hint" />
+        <datalist id="known-games">
             @foreach (var name in choices)
             {
-                <option value="@name" selected="@string.Equals(selected, name, StringComparison.OrdinalIgnoreCase)">@name</option>
+                <option value="@name"></option>
             }
-        </select>
+        </datalist>
+        <small id="category-hint" class="form-text">Нет нужной категории? Введите её название. Вместе с лотом она попадёт на проверку. Поле можно оставить пустым.</small>
     </div>
     <div class="mb-3">
         <label for="title" class="form-label">Название товара</label>
@@ -73,7 +75,10 @@
             Удалить все текущие фотографии
         </label>
     }
-    <partial name="_PhotoInput" />
-    <button type="submit" class="btn btn-primary">Отправить на модерацию</button>
+    <partial name="_PhotoInput" model="0" />
+    <button type="submit" class="btn btn-primary">@(revising && Model!.Status == LotStatus.Pending ? "Сохранить изменения" : "Отправить на модерацию")</button>
 </form>
 </section>
+@section Scripts {
+    <script src="~/js/lot-photos.js" asp-append-version="true"></script>
+}

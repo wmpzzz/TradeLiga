@@ -13,9 +13,34 @@
         var game = ViewData["Game"] as string;
         var sort = ViewData["Sort"] as string;
         var search = ViewData["Search"] as string;
+        var catalog = ViewData["Games"] as List<CatalogGame>;
+        var selectedGame = catalog?.FirstOrDefault(g => string.Equals(g.Name, game, StringComparison.OrdinalIgnoreCase));
+    }
+    @if (selectedGame != null)
+    {
+        <section class="category-profile" aria-labelledby="game-name">
+            @if (selectedGame.ImageUrl(Url) is string cover)
+            {
+                <img class="category-profile-cover" src="@cover" alt="" />
+            }
+            <div class="category-profile-copy">
+                <h1 id="game-name">@selectedGame.Name</h1>
+                <p>@(selectedGame.Description ?? $"Предложения продавцов по игре или сервису «{selectedGame.Name}». Откройте лот, чтобы узнать условия покупки и передачи товара.")</p>
+                <dl>
+                    @if (!string.IsNullOrWhiteSpace(selectedGame.Genre)) { <div><dt>Жанр</dt><dd>@selectedGame.Genre</dd></div> }
+                    @if (!string.IsNullOrWhiteSpace(selectedGame.Developer)) { <div><dt>Разработчик</dt><dd>@selectedGame.Developer</dd></div> }
+                    @if (selectedGame.ReleasedOn.HasValue) { <div><dt>Дата релиза</dt><dd>@selectedGame.ReleasedOn.Value.ToString("dd.MM.yyyy")</dd></div> }
+                </dl>
+                @if (selectedGame.Artwork == null && (User.IsInRole("Moderator") || User.IsInRole("Administrator")))
+                {
+                    <a asp-controller="GameCategories" asp-action="Create" asp-route-id="@selectedGame.UploadId" asp-route-name="@selectedGame.Name">Редактировать карточку категории</a>
+                }
+            </div>
+        </section>
     }
     <div class="catalog-heading">
-        <h1 id="catalog-title">@(string.IsNullOrEmpty(game) ? "Игровые товары" : game)</h1>
+        @if (selectedGame != null) { <h2 id="catalog-title">Предложения</h2> }
+        else { <h1 id="catalog-title">@(string.IsNullOrEmpty(game) ? "Игровые товары" : game)</h1> }
         <span aria-label="Количество лотов">@ViewData["Count"]</span>
         <nav class="catalog-sort" aria-label="Сортировка лотов">
             @foreach (var (value, label) in new (string?, string)[] { (null, "Новые"), ("cheaper", "Дешевле"), ("pricier", "Дороже") })

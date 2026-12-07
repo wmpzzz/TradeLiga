@@ -3,6 +3,10 @@
 <header class="thread-head">
     <a class="back-dialogs" asp-controller="Chats" asp-action="Index">← Чаты</a>
     <div><small>Поддержка · №@Model.Id · <span id="ticket-status">@Html.DisplayFor(m => m.Status)</span></small><h2>@Model.Subject</h2></div>
+    @if (Model.OrderId.HasValue)
+    {
+        <a asp-controller="Orders" asp-action="Details" asp-route-id="@Model.OrderId">Сделка №@Model.OrderId</a>
+    }
     @if (Model.Status != TicketStatus.Closed && User.IsInRole(nameof(SiteRole.Administrator)))
     {
         <form class="ms-auto" asp-action="Close" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-secondary btn-sm">Закрыть обращение</button></form>

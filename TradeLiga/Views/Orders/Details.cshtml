@@ -16,8 +16,8 @@
         _ => "Заказ в работе"
     };
     var amount = Model.PaidAmount?.ToString("N2", CultureInfo.GetCultureInfo("ru-RU"));
-    var payment = amount is null ? "Заказ оформлен без демо-оплаты." :
-        cancelled ? "Демо-средства возвращены покупателю." : completed ? "Демо-оплата перечислена продавцу." : "Демо-средства зарезервированы до подтверждения получения.";
+    var payment = amount is null ? "Заказ оформлен без списания с баланса." :
+        cancelled ? "Средства возвращены на баланс покупателя." : completed ? "Средства зачислены на баланс продавца." : "Средства зарезервированы до подтверждения получения.";
 }
 <article class="deal">
     <nav class="lot-crumb" aria-label="Навигация по сделке">

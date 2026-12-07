@@ -5,3 +5,9 @@ CREATE TABLE IF NOT EXISTS "GameCategories" (
     "Cover" bytea NOT NULL,
     CONSTRAINT "IX_GameCategories_NormalizedName" UNIQUE ("NormalizedName")
 );
+
+ALTER TABLE "GameCategories"
+    ADD COLUMN IF NOT EXISTS "Description" varchar(700),
+    ADD COLUMN IF NOT EXISTS "Genre" varchar(100),
+    ADD COLUMN IF NOT EXISTS "Developer" varchar(100),
+    ADD COLUMN IF NOT EXISTS "ReleasedOn" date;

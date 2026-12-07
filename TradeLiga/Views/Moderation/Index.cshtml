@@ -1,30 +1,50 @@
-@model List<TradeLiga.Models.Lot>
+@model ModerationQueue
+@inject TradeLiga.Services.GameCatalog Catalog
 
 @{
     ViewData["Title"] = "Модерация лотов";
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="m-0">Лоты на проверке</h1>
+    <h1 class="m-0">Модерация лотов</h1>
     <a class="btn btn-primary" asp-controller="GameCategories" asp-action="Create">Создать категорию игр</a>
 </div>
+<nav class="catalog-sort flex-wrap mb-3" aria-label="Статус лотов">
+    @foreach (var (value, label) in new[] { (LotStatus.Pending, "На проверке"), (LotStatus.Approved, "Одобрены"), (LotStatus.Rejected, "Отклонены") })
+    {
+        <a asp-action="Index" asp-route-status="@value" asp-route-sellerId="@Model.SellerId"
+           aria-current="@(Model.Status == value ? "page" : null)">@label</a>
+    }
+</nav>
+@if (!string.IsNullOrEmpty(Model.SellerId))
+{
+    <p><a asp-action="Index" asp-route-status="@Model.Status">Показать лоты всех продавцов</a></p>
+}
 
 @if (TempData["Error"] is string error)
 {
     <div class="alert alert-danger">@error</div>
 }
-
-@if (Model.Count == 0)
+@if (TempData["CategoryApproved"] is string categoryName)
 {
-    <p>Лотов на проверке нет.</p>
+    <p class="alert alert-success" role="status">Категория «@categoryName» опубликована. Теперь можно проверить и одобрить лот.</p>
+}
+
+@if (Model.Items.Count == 0)
+{
+    <p>В этом списке пока нет лотов.</p>
 }
 else
 {
-    @foreach (var lot in Model)
+    @foreach (var item in Model.Items)
     {
+        var lot = item.Lot;
         <div class="card mb-3">
             <div class="card-body">
                 <h2 class="h5">@lot.Title</h2>
+                <p class="text-muted">№@lot.Id · Продавец:
+                    <a asp-action="Index" asp-route-status="@Model.Status" asp-route-sellerId="@lot.SellerId">@(item.SellerName ?? "Без ника")</a>
+                </p>
                 @if (lot.PhotoCount > 0)
                 {
                     <div class="d-flex flex-wrap gap-2 mb-2">
@@ -41,29 +61,58 @@ else
                 <a asp-controller="Lots" asp-action="Details"
                    asp-route-id="@lot.Id">Открыть лот</a>
 
-                <form asp-action="Approve" method="post" class="mt-3">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="version" value="@lot.Version" />
-                    <input type="hidden" name="id" value="@lot.Id" />
-                    <button type="submit" class="btn btn-success">
-                        Одобрить
-                    </button>
-                </form>
-
-                <form asp-action="Reject" method="post" class="mt-2">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="version" value="@lot.Version" />
-                    <input type="hidden" name="id" value="@lot.Id" />
-                    <label for="reason-@lot.Id" class="form-label">
-                        Причина отклонения
-                    </label>
-                    <input id="reason-@lot.Id" name="reason"
-                           class="form-control" maxlength="500" required />
-                    <button type="submit" class="btn btn-danger mt-2">
-                        Отклонить
-                    </button>
-                </form>
+                @if (lot.Status == LotStatus.Rejected)
+                {
+                    <p class="mt-2">Причина отклонения: @lot.RejectionReason</p>
+                }
+                @if (lot.Status == LotStatus.Pending)
+                {
+                    var proposed = await Catalog.ProposedCategoryAsync(lot.Title);
+                    @if (proposed != null)
+                    {
+                        <div class="my-3">
+                            <span>Предложена категория «@proposed».</span>
+                            <a asp-controller="GameCategories" asp-action="Create" asp-route-lotId="@lot.Id">Оформить и подтвердить категорию</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <form asp-action="Approve" asp-route-sellerId="@Model.SellerId" asp-route-page="@Model.Page" method="post" class="mt-3">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="version" value="@lot.Version" />
+                            <input type="hidden" name="id" value="@lot.Id" />
+                            <button type="submit" class="btn btn-success">Одобрить</button>
+                        </form>
+                    }
+                    <form asp-action="Reject" asp-route-sellerId="@Model.SellerId" asp-route-page="@Model.Page" method="post" class="mt-2">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@lot.Version" />
+                        <input type="hidden" name="id" value="@lot.Id" />
+                        <label for="reason-@lot.Id" class="form-label">
+                            Причина отклонения
+                        </label>
+                        <input id="reason-@lot.Id" name="reason"
+                               class="form-control" maxlength="500" required />
+                        <button type="submit" class="btn btn-danger mt-2">
+                            Отклонить
+                        </button>
+                    </form>
+                }
             </div>
         </div>
     }
+}
+@if (Model.Pages > 1)
+{
+    <nav class="d-flex flex-wrap justify-content-center align-items-center gap-3 my-3" aria-label="Страницы лотов">
+        @if (Model.Page > 1)
+        {
+            <a asp-action="Index" asp-route-status="@Model.Status" asp-route-sellerId="@Model.SellerId" asp-route-page="@(Model.Page - 1)">Назад</a>
+        }
+        <span>Страница @Model.Page из @Model.Pages</span>
+        @if (Model.Page < Model.Pages)
+        {
+            <a asp-action="Index" asp-route-status="@Model.Status" asp-route-sellerId="@Model.SellerId" asp-route-page="@(Model.Page + 1)">Дальше</a>
+        }
+    </nav>
 }

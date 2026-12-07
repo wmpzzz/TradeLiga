@@ -22,11 +22,7 @@
             <small class="text-muted">№@lot.Id · @Html.DisplayFor(_ => lot.Status)</small>
             <h2 class="mt-2"><a asp-action="Details" asp-route-id="@lot.Id">@lot.Title</a></h2>
             <strong>@lot.Price.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</strong>
-            @if (lot.Status == LotStatus.Rejected)
-            {
-                <p>@lot.RejectionReason</p>
-                <a class="btn btn-outline-primary mt-3" asp-action="Revise" asp-route-id="@lot.Id">Исправить лот</a>
-            }
+            <partial name="_SellerModeration" model="lot" />
         </article>
     }
 </section>

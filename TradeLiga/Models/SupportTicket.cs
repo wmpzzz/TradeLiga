@@ -12,6 +12,8 @@ public enum TicketStatus
 public class SupportTicket
 {
     public int Id { get; set; }
+    public int? OrderId { get; set; }
+    public Order? Order { get; set; }
     public string OwnerId { get; set; } = null!;
     public AppUser Owner { get; set; } = null!;
     [MaxLength(120)]
@@ -34,6 +36,7 @@ public class SupportReply
 
 public class TicketInput
 {
+    public int? OrderId { get; set; }
     [Required(ErrorMessage = "Укажите тему обращения.")]
     [StringLength(120, ErrorMessage = "В теме допускается до 120 символов.")]
     public string Subject { get; set; } = "";

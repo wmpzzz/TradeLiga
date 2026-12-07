@@ -9,6 +9,7 @@ namespace TradeLiga.Services;
 public sealed class RegistrationMail(IConfiguration config, IMemoryCache cache)
 {
     public const string Cookie = "TradeLiga.Registration";
+    public const string ResetCookie = "TradeLiga.PasswordReset";
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     private readonly object gate = new();
 
@@ -21,7 +22,17 @@ public sealed class RegistrationMail(IConfiguration config, IMemoryCache cache)
 
     public bool Enabled => config.GetValue<bool>("RegistrationMail:Enabled");
 
-    public async Task<(string? Ticket, string? Error)> StartAsync(AppUser user, IPAddress? client, CancellationToken cancellationToken)
+    public bool RecoveryConfigured => !string.IsNullOrWhiteSpace(config["RegistrationMail:Host"]) &&
+        MailAddress.TryCreate(config["RegistrationMail:From"], out _);
+
+    public Task<(string? Ticket, string? Error)> StartAsync(AppUser user, IPAddress? client, CancellationToken cancellationToken) =>
+        SendAsync(user, client, cancellationToken, reset: false);
+
+    public Task<(string? Ticket, string? Error)> StartResetAsync(AppUser user, IPAddress? client, CancellationToken cancellationToken) =>
+        SendAsync(user, client, cancellationToken, reset: true);
+
+    private async Task<(string? Ticket, string? Error)> SendAsync(AppUser user, IPAddress? client,
+        CancellationToken cancellationToken, bool reset)
     {
         var settings = config.GetSection("RegistrationMail");
         var host = settings["Host"];
@@ -53,8 +64,8 @@ public sealed class RegistrationMail(IConfiguration config, IMemoryCache cache)
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6");
         using var message = new MailMessage(sender, recipient)
         {
-            Subject = "Код регистрации в TradeLiga",
-            Body = $"Ваш код регистрации: {code}. Он действует 10 минут. Если вы не запрашивали код, просто удалите письмо."
+            Subject = reset ? "Восстановление пароля TradeLiga" : "Код регистрации в TradeLiga",
+            Body = $"Ваш код {(reset ? "для смены пароля" : "регистрации")}: {code}. Он действует 10 минут. Если вы не запрашивали код, просто удалите письмо."
         };
         using var smtp = new SmtpClient(host, port)
         {
@@ -78,7 +89,7 @@ public sealed class RegistrationMail(IConfiguration config, IMemoryCache cache)
         }
 
         var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        cache.Set("registration:" + ticket, new Challenge(user, code), Lifetime);
+        cache.Set((reset ? "password-reset:" : "registration:") + ticket, new Challenge(user, code), Lifetime);
         return (ticket, null);
     }
 
@@ -103,9 +114,18 @@ public sealed class RegistrationMail(IConfiguration config, IMemoryCache cache)
         }
     }
 
-    public AppUser? Verify(string? ticket, string? code, out string error)
+    public AppUser? Verify(string? ticket, string? code, out string error) =>
+        VerifyChallenge("registration:" + ticket, code, out error);
+
+    public AppUser? VerifyReset(string? ticket, string? code) =>
+        VerifyChallenge("password-reset:" + ticket, code, out _);
+
+    public bool HasResetFor(string? ticket, string email) =>
+        cache.TryGetValue<Challenge>("password-reset:" + ticket, out var challenge) &&
+        challenge?.User.NormalizedEmail == email;
+
+    private AppUser? VerifyChallenge(string key, string? code, out string error)
     {
-        var key = "registration:" + ticket;
         lock (gate)
         {
             if (!cache.TryGetValue<Challenge>(key, out var challenge) || challenge is null)

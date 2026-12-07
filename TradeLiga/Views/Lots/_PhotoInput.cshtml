@@ -1,5 +1,12 @@
-<div class="mb-3">
+@model int
+@using TradeLiga.Services
+<div class="mb-3" data-photo-picker data-existing="@Model" data-limit="@LotPhotoReader.Limit" data-max-bytes="@LotPhotoReader.MaxBytes">
     <label for="photos" class="form-label">Изображения лота</label>
     <input id="photos" name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" class="form-control" aria-describedby="photo-help" />
-    <small id="photo-help" class="form-text">До пяти изображений на лот. JPG, PNG или WebP, до 5 МБ каждое. Первое станет обложкой.</small>
+    <small id="photo-help" class="form-text">JPG, PNG или WebP, до 5 МБ каждое.
+        @if (Model == 0) { <text>До пяти изображений. Первое станет обложкой.</text> }
+        else { <text>Свободных мест: @(LotPhotoReader.Limit - Model). Новые снимки появятся после уже загруженных.</text> }
+    </small>
+    <p class="form-text mb-0" data-photo-status role="status"></p>
+    <ol class="photo-selection list-unstyled" data-photo-list aria-label="Выбранные изображения"></ol>
 </div>

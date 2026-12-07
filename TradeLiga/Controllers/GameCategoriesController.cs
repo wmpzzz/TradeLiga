@@ -12,8 +12,29 @@ namespace TradeLiga.Controllers;
 public class GameCategoriesController(ApplicationDbContext db, GameCatalog catalog) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Create() => await catalog.CanStoreCategoriesAsync()
-        ? View(new NewGameCategory()) : StorageUnavailable();
+    public async Task<IActionResult> Create(int? lotId, string? name, int? id)
+    {
+        if (!await catalog.CanWriteProfilesAsync()) return StorageUnavailable();
+        if (lotId.HasValue)
+        {
+            name = await ProposalName(lotId.Value);
+            if (name == null) return RedirectToAction("Index", "Moderation");
+        }
+        ViewData["LotId"] = lotId;
+        if (!id.HasValue) return View(new NewGameCategory { Name = name ?? "" });
+        var profile = await db.GameCategories.Where(g => g.Id == id)
+            .Select(g => new NewGameCategory { Name = g.Name, Description = g.Description ?? "",
+                Genre = g.Genre, Developer = g.Developer, ReleasedOn = g.ReleasedOn }).SingleOrDefaultAsync();
+        ViewData["CategoryId"] = id;
+        return profile == null ? NotFound() : View(profile);
+    }
+
+    private async Task<string?> ProposalName(int lotId)
+    {
+        var title = await db.Lots.Where(l => l.Id == lotId && l.Status == LotStatus.Pending)
+            .Select(l => l.Title).SingleOrDefaultAsync();
+        return title == null ? null : await catalog.ProposedCategoryAsync(title);
+    }
 
     private ViewResult StorageUnavailable()
     {
@@ -23,15 +44,23 @@ public class GameCategoriesController(ApplicationDbContext db, GameCatalog catal
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(UploadedImage.MaxBytes + 1024 * 1024)]
-    public async Task<IActionResult> Create(NewGameCategory input)
+    public async Task<IActionResult> Create(NewGameCategory input, int? lotId, int? id)
     {
-        if (!await catalog.CanStoreCategoriesAsync()) return StorageUnavailable();
+        if (!await catalog.CanWriteProfilesAsync()) return StorageUnavailable();
+        ViewData["LotId"] = lotId;
+        ViewData["CategoryId"] = id;
         var name = input.Name?.Trim() ?? "";
+        if (lotId.HasValue && (id.HasValue || await ProposalName(lotId.Value) != name))
+            return RedirectToAction("Index", "Moderation");
         if (name.Contains('·') || name.Any(char.IsControl))
             ModelState.AddModelError(nameof(input.Name), "Уберите разделитель «·» и управляющие символы.");
+        if (!id.HasValue && input.Cover == null)
+            ModelState.AddModelError(nameof(input.Cover), "Выберите обложку игры.");
+        if (new[] { input.Description, input.Genre, input.Developer }.Any(s => s?.Contains('\0') == true))
+            ModelState.AddModelError("", "Уберите недопустимый символ из сведений об игре.");
         if (!ModelState.IsValid) return View(input);
         var existing = await catalog.FindAsync(name);
-        if (existing?.Artwork != null || existing?.UploadId != null)
+        if (!id.HasValue && (existing?.Artwork != null || existing?.UploadId != null))
         {
             ModelState.AddModelError(nameof(input.Name), "Такая категория уже существует.");
             return View(input);
@@ -40,11 +69,29 @@ public class GameCategoriesController(ApplicationDbContext db, GameCatalog catal
         name = existing?.Name ?? name;
         try
         {
-            using var image = UploadedImage.Read(input.Cover!);
-            db.GameCategories.Add(new GameCategory
+            byte[]? cover = null;
+            if (input.Cover != null)
             {
-                Name = name, NormalizedName = name.ToUpperInvariant(), Cover = image.EncodeJpeg(1000)
-            });
+                using var image = UploadedImage.Read(input.Cover);
+                cover = image.EncodeJpeg(1000);
+            }
+            GameCategory category;
+            if (id.HasValue)
+            {
+                var stored = await db.GameCategories.FindAsync(id.Value);
+                if (stored == null || stored.Name != name) return NotFound();
+                category = stored;
+                if (cover != null) category.Cover = cover;
+            }
+            else
+            {
+                category = new GameCategory { Name = name, NormalizedName = name.ToUpperInvariant(), Cover = cover! };
+                db.GameCategories.Add(category);
+            }
+            category.Description = input.Description.Trim();
+            category.Genre = input.Genre?.Trim();
+            category.Developer = input.Developer?.Trim();
+            category.ReleasedOn = input.ReleasedOn;
             await db.SaveChangesAsync();
         }
         catch (InvalidDataException ex)
@@ -58,10 +105,15 @@ public class GameCategoriesController(ApplicationDbContext db, GameCatalog catal
             ModelState.AddModelError(nameof(input.Name), "Такая категория уже существует.");
             return View(input);
         }
+        if (lotId.HasValue)
+        {
+            TempData["CategoryApproved"] = name;
+            return RedirectToAction("Index", "Moderation");
+        }
         return RedirectToAction("Index", "Lots", new { game = name });
     }
 
-    [HttpGet, AllowAnonymous, ResponseCache(Duration = 86400)]
+    [HttpGet, AllowAnonymous, ResponseCache(Duration = 0)]
     public async Task<IActionResult> Cover(int id)
     {
         if (!await catalog.CanStoreCategoriesAsync()) return NotFound();

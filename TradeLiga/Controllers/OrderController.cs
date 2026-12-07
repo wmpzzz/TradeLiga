@@ -72,7 +72,7 @@ public class OrdersController : Controller
         if (debited == 0)
         {
             await transaction.RollbackAsync();
-            TempData["PaymentError"] = "Недостаточно демо-средств для покупки.";
+            TempData["PaymentError"] = "На балансе недостаточно средств для покупки.";
             return RedirectToAction("Details", "Lots", new { id = lot.Id });
         }
 
@@ -126,32 +126,53 @@ public class OrdersController : Controller
     }
 
     [HttpGet]
-    public Task<IActionResult> My(OrderStatus? status)
+    public Task<IActionResult> My(OrderStatus? status, string? q, int page = 1)
     {
         var buyerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-        return History(_db.Orders.Where(o => o.BuyerId == buyerId), status);
+        return History(_db.Orders.Where(o => o.BuyerId == buyerId), status, q, page);
     }
 
     [HttpGet]
     [Authorize(Roles = "Seller,Administrator")]
-    public Task<IActionResult> Sales(OrderStatus? status)
+    public Task<IActionResult> Sales(OrderStatus? status, string? q, int page = 1)
     {
         var sellerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         var orders = _db.Orders.AsQueryable();
         if (!User.IsInRole(nameof(SiteRole.Administrator)))
             orders = orders.Where(o => o.Lot.SellerId == sellerId);
-        return History(orders, status);
+        return History(orders, status, q, page);
     }
 
-    private async Task<IActionResult> History(IQueryable<Order> orders, OrderStatus? status)
+    private async Task<IActionResult> History(IQueryable<Order> orders, OrderStatus? status, string? q, int page)
     {
-        if (status.HasValue && Enum.IsDefined(status.Value))
-        {
+        const int pageSize = 20;
+        if (status.HasValue && !Enum.IsDefined(status.Value))
+            status = null;
+        if (status.HasValue)
             orders = orders.Where(o => o.Status == status.Value);
-            ViewData["Status"] = status.Value;
+
+        var term = q?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            var number = term.TrimStart('№', '#').TrimStart();
+            var hasNumber = int.TryParse(number, out var orderId) && orderId > 0;
+            if (term.Length > 200 || term.Contains('\0'))
+                orders = orders.Where(o => false);
+            else
+            {
+                var escaped = term.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_");
+                var pattern = $"%{escaped}%";
+                orders = orders.Where(o => (hasNumber && o.Id == orderId) ||
+                    EF.Functions.ILike(o.Lot.Title, pattern, "!"));
+            }
         }
-        return View(await orders.AsNoTracking().Include(o => o.Lot).Include(o => o.Review)
-            .OrderByDescending(o => o.CreatedAtUtc).ThenByDescending(o => o.Id).ToListAsync());
+        var total = await orders.CountAsync();
+        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+        page = Math.Clamp(page, 1, pages);
+        var items = await orders.AsNoTracking().Include(o => o.Lot).Include(o => o.Review)
+            .OrderByDescending(o => o.CreatedAtUtc).ThenByDescending(o => o.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        return View(new OrderHistory(items, status, term, page, pages));
     }
     [HttpPost]
     [ValidateAntiForgeryToken]

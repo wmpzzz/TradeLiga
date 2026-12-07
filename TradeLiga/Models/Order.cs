@@ -28,7 +28,7 @@ public class Order
 
     public Guid? PurchaseToken { get; set; }
 
-    // Orders placed before demo payments have no reserved amount.
+    // Orders placed before balance payments were introduced have no reserved amount.
     [Precision(12, 2)]
     public decimal? PaidAmount { get; set; }
 

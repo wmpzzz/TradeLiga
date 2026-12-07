@@ -10,7 +10,9 @@ public enum LotStatus
     [Display(Name = "Одобрен")]
     Approved,
     [Display(Name = "Отклонён")]
-    Rejected
+    Rejected,
+    [Display(Name = "Снят с продажи")]
+    Withdrawn
 }
 
 public class Lot

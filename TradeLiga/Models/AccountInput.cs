@@ -34,3 +34,19 @@ public class LoginInput
 
     public string? ReturnUrl { get; set; }
 }
+
+public class ForgotPasswordInput
+{
+    [Required(ErrorMessage = "Введите электронную почту."), EmailAddress(ErrorMessage = "Проверьте адрес."), StringLength(256)]
+    public string Email { get; set; } = "";
+}
+
+public class ResetPasswordInput
+{
+    [Required(ErrorMessage = "Введите код из письма."), RegularExpression("[0-9]{6}", ErrorMessage = "Код состоит из шести цифр.")]
+    public string Code { get; set; } = "";
+    [Required, MinLength(8, ErrorMessage = "Пароль должен содержать минимум 8 символов.")]
+    public string Password { get; set; } = "";
+    [Required, Compare(nameof(Password), ErrorMessage = "Пароли не совпадают.")]
+    public string ConfirmPassword { get; set; } = "";
+}

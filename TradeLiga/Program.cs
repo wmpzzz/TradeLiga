@@ -26,7 +26,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
             var db = context.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
             var user = id is null ? null : await db.AppUsers.FindAsync(id);
-            if (user is null || user.IsBlocked)
+            if (user is null || user.IsBlocked || context.Principal?.FindFirst("session_stamp")?.Value != user.SessionStamp?.ToString())
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

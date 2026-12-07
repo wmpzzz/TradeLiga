@@ -1,0 +1,41 @@
+@using System.Globalization
+@model WalletPage
+@{
+    ViewData["Title"] = "Кошелёк";
+    var culture = CultureInfo.GetCultureInfo("ru-RU");
+}
+<div class="profile-page mx-auto">
+    <a asp-controller="Profile" asp-action="Index">← В профиль</a>
+    <h1 class="h2 mt-3">Кошелёк</h1>
+    <div class="card mb-4"><div class="card-body p-4">
+        <p class="text-muted mb-1">Доступный баланс</p>
+        <p class="h2 mb-4">@Model.Balance.ToString("N2", culture) ₽</p>
+        @if (TempData["WalletNotice"] is string notice) { <p class="alert alert-success" role="status">@notice</p> }
+        @if (TempData["WalletError"] is string error) { <p class="alert alert-warning" role="alert">@error</p> }
+        <form asp-action="Create" method="post">
+            <input type="hidden" name="token" value="@Guid.NewGuid()" />
+            <label for="wallet-amount" class="form-label">Сумма, ₽</label>
+            <input id="wallet-amount" class="form-control mb-2" name="amount" inputmode="decimal" maxlength="13"
+                   pattern="[0-9]{1,10}([.,][0-9]{1,2})?" placeholder="0,00" required aria-describedby="wallet-help" />
+            <p class="form-text" id="wallet-help">Заявки рассматривает администратор. При выводе сумма сразу резервируется. Если заявку отклонят, сумма вернётся на баланс.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="submit" name="kind" value="Deposit">Пополнить</button>
+                <button class="btn btn-outline-secondary" type="submit" name="kind" value="Withdrawal">Вывести</button>
+            </div>
+        </form>
+    </div></div>
+    <h2 class="h5">Последние заявки</h2>
+    @if (Model.Recent.Count == 0) { <p class="text-muted">Заявок пока нет.</p> }
+    else
+    {
+        <ul class="list-group">
+        @foreach (var entry in Model.Recent)
+        {
+            <li class="list-group-item d-flex justify-content-between gap-2">
+                <div><strong>@entry.OperationName</strong><br /><small>@entry.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm") UTC</small></div>
+                <div class="text-end">@entry.Amount.ToString("N2", culture) ₽<br /><small>@entry.StatusName</small></div>
+            </li>
+        }
+        </ul>
+    }
+</div>

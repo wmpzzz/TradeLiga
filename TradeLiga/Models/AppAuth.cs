@@ -15,6 +15,9 @@ public static class AppAuth
             new("roles_mask", ((int)user.Roles).ToString())
         };
 
+        if (user.SessionStamp.HasValue)
+            claims.Add(new Claim("session_stamp", user.SessionStamp.Value.ToString()));
+
         foreach (var role in new[] { SiteRole.Buyer, SiteRole.Seller, SiteRole.Moderator, SiteRole.Administrator })
         {
             if (user.Roles.HasFlag(role))

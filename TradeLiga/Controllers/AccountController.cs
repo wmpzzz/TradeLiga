@@ -66,7 +66,7 @@ public class AccountController : Controller
                 ModelState.AddModelError("", error!);
                 return View(input);
             }
-            SetRegistrationCookie(ticket);
+            SetChallengeCookie(ticket);
             return RedirectToAction(nameof(VerifyEmail));
         }
         return await FinishRegistration(user);
@@ -104,13 +104,13 @@ public class AccountController : Controller
             ModelState.AddModelError("", error!);
             return View("VerifyEmail");
         }
-        SetRegistrationCookie(ticket);
+        SetChallengeCookie(ticket);
         TempData["MailNotice"] = "Отправили новый код. Проверьте последнее письмо.";
         return RedirectToAction(nameof(VerifyEmail));
     }
 
-    private void SetRegistrationCookie(string ticket) =>
-        Response.Cookies.Append(RegistrationMail.Cookie, ticket, new CookieOptions
+    private void SetChallengeCookie(string ticket, string name = RegistrationMail.Cookie) =>
+        Response.Cookies.Append(name, ticket, new CookieOptions
         {
             HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax,
             Path = "/Account", MaxAge = RegistrationMail.Lifetime
@@ -148,6 +148,55 @@ public class AccountController : Controller
     [AllowAnonymous]
     public IActionResult Login(string? returnUrl = null) => View(new LoginInput { ReturnUrl = returnUrl });
 
+    [HttpGet, AllowAnonymous]
+    public IActionResult ForgotPassword() => View(new ForgotPasswordInput());
+
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordInput input)
+    {
+        if (!_mail.RecoveryConfigured)
+            ModelState.AddModelError("", "Почтовый сервис восстановления пока не настроен.");
+        if (!ModelState.IsValid) return View(input);
+        var email = input.Email.Trim().ToUpperInvariant();
+        var user = await _db.AppUsers.AsNoTracking().SingleOrDefaultAsync(u => u.NormalizedEmail == email && !u.IsBlocked);
+        string? ticket = null;
+        if (user != null)
+            (ticket, _) = await _mail.StartResetAsync(user, HttpContext.Connection.RemoteIpAddress, HttpContext.RequestAborted);
+        // A throttled repeat request must leave the browser's working challenge intact.
+        if (ticket != null || !_mail.HasResetFor(Request.Cookies[RegistrationMail.ResetCookie], email))
+            SetChallengeCookie(ticket ?? Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+                RegistrationMail.ResetCookie);
+        return RedirectToAction(nameof(ResetPassword));
+    }
+
+    [HttpGet, AllowAnonymous, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult ResetPassword() => View(new ResetPasswordInput());
+
+    [HttpPost, AllowAnonymous, ValidateAntiForgeryToken, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordInput input)
+    {
+        if (!ModelState.IsValid) return View(input);
+        var user = _mail.VerifyReset(Request.Cookies[RegistrationMail.ResetCookie], input.Code);
+        if (user != null)
+        {
+            var hash = _passwordHasher.HashPassword(user, input.Password);
+            var stamp = Guid.NewGuid();
+            var changed = await _db.AppUsers.Where(u => u.Id == user.Id && !u.IsBlocked &&
+                    u.NormalizedEmail == user.NormalizedEmail && u.PasswordHash == user.PasswordHash)
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.PasswordHash, hash).SetProperty(u => u.SessionStamp, stamp)
+                    .SetProperty(u => u.EmailConfirmed, true).SetProperty(u => u.FailedLoginCount, 0)
+                    .SetProperty(u => u.LockoutUntilUtc, (DateTime?)null));
+            if (changed == 1)
+            {
+                Response.Cookies.Delete(RegistrationMail.ResetCookie, new CookieOptions { Path = "/Account", Secure = true });
+                TempData["PasswordChanged"] = "Пароль изменён. Войдите с новым паролем.";
+                return RedirectToAction(nameof(Login));
+            }
+        }
+        ModelState.AddModelError("", "Код неверный или больше не действует. Проверьте письмо или запросите новый код.");
+        return View(input);
+    }
+
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
@@ -175,7 +224,7 @@ public class AccountController : Controller
                 user.LockoutUntilUtc = now.AddMinutes(15);
                 user.FailedLoginCount = 0;
             }
-            await _db.SaveChangesAsync();
+            await SaveLoginState();
             ModelState.AddModelError(string.Empty, "Не удалось войти. Проверьте данные или попробуйте позже.");
             return View(input);
         }
@@ -184,7 +233,11 @@ public class AccountController : Controller
         user.LockoutUntilUtc = null;
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
             user.PasswordHash = _passwordHasher.HashPassword(user, input.Password);
-        await _db.SaveChangesAsync();
+        if (!await SaveLoginState())
+        {
+            ModelState.AddModelError(string.Empty, "Данные для входа изменились. Введите текущий пароль.");
+            return View(input);
+        }
 
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
@@ -193,6 +246,12 @@ public class AccountController : Controller
         if (!string.IsNullOrEmpty(input.ReturnUrl) && Url.IsLocalUrl(input.ReturnUrl))
             return LocalRedirect(input.ReturnUrl);
         return RedirectToAction("Index", "Lots")!;
+    }
+
+    private async Task<bool> SaveLoginState()
+    {
+        try { await _db.SaveChangesAsync(); return true; }
+        catch (DbUpdateConcurrencyException) { return false; }
     }
 
     [HttpPost]

@@ -15,9 +15,24 @@ public class AdminController(ApplicationDbContext db) : Controller
     [HttpGet]
     public async Task<IActionResult> Users()
     {
-        var users = await db.AppUsers.OrderBy(u => u.NormalizedEmail)
-            .Select(u => new AdminUserRow(u.Id, u.Email, u.Nickname, u.Roles)).ToListAsync();
+        var users = await db.AppUsers.OrderByDescending(u => u.SellerRequestId.HasValue).ThenBy(u => u.NormalizedEmail)
+            .Select(u => new AdminUserRow(u.Id, u.Email, u.Nickname, u.Roles, u.SellerRequestId)).ToListAsync();
         return View(users);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReviewSeller(Guid requestId, bool approve, string? reason)
+    {
+        if (requestId == Guid.Empty || !ModelState.IsValid) return ConflictFeedback();
+        var note = reason?.Trim();
+        if (!approve && (string.IsNullOrEmpty(note) || note.Length > 400 || note.Contains('\0')))
+            return Feedback("Укажите причину отказа длиной до 400 символов.", false);
+        var actorId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var changed = await db.AppUsers.Where(u => u.SellerRequestId == requestId && u.Id != actorId && !u.IsBlocked)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Roles, u => approve ? u.Roles | SiteRole.Seller : u.Roles)
+                .SetProperty(u => u.SellerRequestId, (Guid?)null)
+                .SetProperty(u => u.SellerRequestFeedback, approve ? null : note));
+        return changed == 1 ? Feedback(approve ? "Заявка одобрена." : "Отказ отправлен покупателю.", true) : ConflictFeedback();
     }
 
     [HttpPost]
@@ -42,8 +57,11 @@ public class AdminController(ApplicationDbContext db) : Controller
                     (u.Roles & SiteRole.Administrator) == SiteRole.Administrator))
                 return Forbid();
 
+            var canSell = (selected & (SiteRole.Seller | SiteRole.Administrator)) != 0;
             var changed = await db.AppUsers.Where(u => u.Id == id && u.Roles == originalRoles.Value)
-                .ExecuteUpdateAsync(update => update.SetProperty(u => u.Roles, selected));
+                .ExecuteUpdateAsync(update => update.SetProperty(u => u.Roles, selected)
+                    .SetProperty(u => u.SellerRequestId, u => canSell ? null : u.SellerRequestId)
+                    .SetProperty(u => u.SellerRequestFeedback, u => canSell ? null : u.SellerRequestFeedback));
             await transaction.CommitAsync();
             return changed == 1 ? Feedback("Роли сохранены.", true) : ConflictFeedback();
         }

@@ -453,6 +453,32 @@ body > header .container-fluid { max-width: 1620px; padding-inline: clamp(14px, 
 .price-filter .price-range { margin: 0 0 .85rem; }
 .btn-outline-secondary { --bs-btn-color: var(--bs-secondary-color); --bs-btn-border-color: var(--bs-secondary-color); }
 .game-strip { scrollbar-width: thin; }
+.photo-selection { display: grid; gap: .55rem; margin: .65rem 0 0; }
+.photo-selection:empty { display: none; }
+.photo-selection li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding: .5rem; border: 1px solid var(--bs-border-color); border-radius: var(--radius-control); }
+.photo-selection img { width: 64px; height: 48px; object-fit: cover; border-radius: .35rem; }
+.photo-selection span { overflow-wrap: anywhere; }
+.photo-selection li > div { display: flex; flex-wrap: wrap; gap: .3rem; }
+@media (max-width: 575px) {
+    .photo-selection li { grid-template-columns: 64px minmax(0, 1fr); }
+    .photo-selection li > div { grid-column: 1 / -1; }
+}
+.category-profile { display: flex; align-items: flex-start; gap: clamp(1rem, 3vw, 2rem); margin-bottom: 1.5rem; padding: clamp(1rem, 2.5vw, 2rem); border-radius: 1rem; background: var(--surface-raised); border: 1px solid var(--bs-border-color); }
+.category-profile-cover { width: clamp(100px, 17vw, 185px); aspect-ratio: 4 / 5; border-radius: .65rem; object-fit: cover; }
+.category-profile-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.category-profile-copy h1 { font-size: clamp(1.45rem, 3vw, 2rem); }
+.category-profile-copy p { max-width: 82ch; white-space: pre-line; }
+.category-profile dl { margin: 0; }
+.category-profile dl > div { display: flex; align-items: baseline; gap: .55rem; margin-top: .35rem; }
+.category-profile dt { color: var(--bs-secondary-color); font-weight: normal; }
+.category-profile dl > div::before { content: ""; flex: 1; order: 1; border-bottom: 1px dotted var(--bs-border-color); }
+.category-profile dd { order: 2; margin: 0; max-width: 66%; text-align: right; }
+@media (max-width: 575px) {
+    .category-profile { display: block; }
+    .category-profile-cover { float: left; width: 68px; margin: 0 .85rem .5rem 0; }
+    .category-profile dl { clear: both; }
+    .category-profile::after { content: ""; display: block; clear: both; }
+}
 
 .game-strip { align-items: stretch; }
 .game-strip > .game-tab:first-child { align-self: center; }

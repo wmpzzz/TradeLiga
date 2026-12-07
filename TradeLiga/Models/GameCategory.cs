@@ -11,10 +11,21 @@ public class GameCategory
     [MaxLength(96)] public required string Name { get; set; }
     [MaxLength(96)] public required string NormalizedName { get; set; }
     public required byte[] Cover { get; set; }
+    [MaxLength(700)] public string? Description { get; set; }
+    [MaxLength(100)] public string? Genre { get; set; }
+    [MaxLength(100)] public string? Developer { get; set; }
+    public DateOnly? ReleasedOn { get; set; }
 }
 
-public record CatalogGame(string Name, string? Artwork = null, int? UploadId = null)
+public record CatalogGame(string Name, string? Artwork = null, int? UploadId = null,
+    string? Description = null, string? Genre = null, string? Developer = null, DateOnly? ReleasedOn = null)
 {
+    public static string? FromLotTitle(string title)
+    {
+        var index = title.IndexOf(" · ", StringComparison.Ordinal);
+        return index > 0 ? title[..index] : null;
+    }
+
     public string? ImageUrl(IUrlHelper url, bool banner = false) => UploadId is int id
         ? url.Action("Cover", "GameCategories", new { id })
         : Artwork is null ? null : url.Content($"~/images/games/{Artwork}-{(banner ? "banner" : "cover")}.webp");
@@ -25,6 +36,10 @@ public class NewGameCategory
     [Required(ErrorMessage = "Введите название игры."), StringLength(96, ErrorMessage = "Название должно быть не длиннее 96 символов.")]
     public string Name { get; set; } = "";
 
-    [Required(ErrorMessage = "Выберите обложку игры.")]
     public IFormFile? Cover { get; set; }
+    [Required(ErrorMessage = "Добавьте краткое описание."), StringLength(700)]
+    public string Description { get; set; } = "";
+    [StringLength(100)] public string? Genre { get; set; }
+    [StringLength(100)] public string? Developer { get; set; }
+    public DateOnly? ReleasedOn { get; set; }
 }

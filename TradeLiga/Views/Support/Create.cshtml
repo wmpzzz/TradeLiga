@@ -4,8 +4,15 @@
     <a class="back-dialogs" asp-controller="Chats" asp-action="Index">← Чаты</a>
     <h2>Поддержка TradeLiga</h2>
 </header>
-<section class="thread-history"><p class="history-empty">Напишите ваш вопрос в поддержку.</p></section>
+<section class="thread-history">
+    @if (Model.OrderId.HasValue)
+    {
+        <p class="history-empty"><a asp-controller="Orders" asp-action="Details" asp-route-id="@Model.OrderId">Сделка №@Model.OrderId · @ViewData["OrderTitle"]</a></p>
+    }
+    <p class="history-empty">Напишите ваш вопрос в поддержку.</p>
+</section>
 <form class="thread-compose" asp-action="Create" method="post">
+    <input type="hidden" asp-for="OrderId" />
     <div class="flex-grow-1"><div asp-validation-summary="All" class="text-danger"></div>
         <textarea asp-for="Body" class="w-100" aria-label="Сообщение поддержке" placeholder="Сообщение…" rows="2" maxlength="2000" required></textarea>
     </div>

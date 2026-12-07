@@ -29,18 +29,25 @@ public class SupportController(ApplicationDbContext db) : Controller
     [HttpGet]
     public async Task<IActionResult> Create(int? orderId)
     {
-        if (orderId is null) return View(new TicketInput());
+        var input = new TicketInput { OrderId = orderId };
+        if (orderId.HasValue && !await LoadOrder(orderId.Value)) return NotFound();
+        return View(input);
+    }
+
+    private async Task<bool> LoadOrder(int orderId)
+    {
         var admin = User.IsInRole(nameof(SiteRole.Administrator));
         var order = await db.Orders.Where(o => o.Id == orderId &&
             (admin || o.BuyerId == UserId || o.Lot.SellerId == UserId))
-            .Select(o => new { o.Id, o.Lot.Title }).SingleOrDefaultAsync();
-        if (order is null) return NotFound();
-        return View(new TicketInput { Body = $"Сделка №{order.Id} · {order.Title}\n" });
+            .Select(o => o.Lot.Title).SingleOrDefaultAsync();
+        ViewData["OrderTitle"] = order;
+        return order != null;
     }
 
     [HttpPost]
     public async Task<IActionResult> Create(TicketInput input)
     {
+        if (input.OrderId.HasValue && !await LoadOrder(input.OrderId.Value)) return NotFound();
         if (string.IsNullOrWhiteSpace(input.Subject) && !string.IsNullOrWhiteSpace(input.Body))
         {
             var firstLine = input.Body.Trim().Split('\n', 2)[0].Trim();
@@ -54,7 +61,7 @@ public class SupportController(ApplicationDbContext db) : Controller
         if (!ModelState.IsValid)
             return View(input);
 
-        var ticket = new SupportTicket { Subject = input.Subject.Trim(), OwnerId = UserId };
+        var ticket = new SupportTicket { Subject = input.Subject.Trim(), OwnerId = UserId, OrderId = input.OrderId };
         ticket.Replies.Add(new SupportReply { AuthorId = UserId, Body = input.Body.Trim() });
         db.SupportTickets.Add(ticket);
         await db.SaveChangesAsync();
