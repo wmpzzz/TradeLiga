@@ -20,6 +20,10 @@
             @if (await Catalog.FindAsync(group) is { } category)
             {
                 <a asp-action="Index" asp-route-game="@category.Name">@category.Name</a>
+                @if (User.IsInRole("Moderator") || User.IsInRole("Administrator"))
+                {
+                    <a class="btn btn-sm btn-outline-secondary" asp-controller="GameCategories" asp-action="Edit" asp-route-name="@category.Name" aria-label="Изменить категорию @category.Name">Изменить</a>
+                }
             }
             else
             {

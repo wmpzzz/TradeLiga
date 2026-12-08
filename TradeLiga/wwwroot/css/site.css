@@ -481,6 +481,8 @@ body > header .container-fluid { max-width: 1620px; padding-inline: clamp(14px, 
 }
 
 .game-strip { align-items: stretch; }
+.game-tile { flex: 0 0 auto; display: flex; flex-direction: column; gap: .3rem; }
+.game-tile > .game-tile-link { flex: 1 0 auto; }
 .game-strip > .game-tab:first-child { align-self: center; }
 .game-tile-link { display: flex; flex-direction: column; justify-content: center; align-items: stretch; width: clamp(7rem, 11vw, 9.5rem); overflow: hidden; padding: 0; }
 .game-tile-link img { display: block; width: 100%; height: auto; aspect-ratio: 2.15; object-fit: cover; }

@@ -1,6 +1,6 @@
 @model NewGameCategory
 @{
-    var editing = ViewData["CategoryId"] != null;
+    var editing = ViewData["CategoryId"] != null || ViewData["EditName"] != null;
     var proposal = ViewData["LotId"] != null;
     ViewData["Title"] = editing ? "Редактировать категорию" : proposal ? "Подтвердить категорию" : "Новая категория игр";
 }
@@ -13,7 +13,7 @@
     }
     else
     {
-    <form method="post" asp-action="Create" asp-route-lotId='@ViewData["LotId"]' asp-route-id='@ViewData["CategoryId"]' enctype="multipart/form-data">
+    <form method="post" asp-action="Create" asp-route-lotId='@ViewData["LotId"]' asp-route-id='@ViewData["CategoryId"]' asp-route-editName='@ViewData["EditName"]' enctype="multipart/form-data">
         <div asp-validation-summary="All" class="text-danger"></div>
         <div class="mb-3">
             <label asp-for="Name" class="form-label">Название игры</label>

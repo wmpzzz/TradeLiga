@@ -14,6 +14,7 @@
         var sort = ViewData["Sort"] as string;
         var search = ViewData["Search"] as string;
         var catalog = ViewData["Games"] as List<CatalogGame>;
+        var canEditCategories = User.IsInRole("Moderator") || User.IsInRole("Administrator");
         var selectedGame = catalog?.FirstOrDefault(g => string.Equals(g.Name, game, StringComparison.OrdinalIgnoreCase));
     }
     @if (selectedGame != null)
@@ -31,9 +32,9 @@
                     @if (!string.IsNullOrWhiteSpace(selectedGame.Developer)) { <div><dt>Разработчик</dt><dd>@selectedGame.Developer</dd></div> }
                     @if (selectedGame.ReleasedOn.HasValue) { <div><dt>Дата релиза</dt><dd>@selectedGame.ReleasedOn.Value.ToString("dd.MM.yyyy")</dd></div> }
                 </dl>
-                @if (selectedGame.Artwork == null && (User.IsInRole("Moderator") || User.IsInRole("Administrator")))
+                @if (canEditCategories)
                 {
-                    <a asp-controller="GameCategories" asp-action="Create" asp-route-id="@selectedGame.UploadId" asp-route-name="@selectedGame.Name">Редактировать карточку категории</a>
+                    <a class="btn btn-sm btn-outline-secondary mt-2" asp-controller="GameCategories" asp-action="Edit" asp-route-name="@selectedGame.Name">Изменить</a>
                 }
             </div>
         </section>
@@ -59,6 +60,7 @@
             @foreach (var category in games)
             {
                 var name = category.Name;
+                <div class="game-tile">
                 <a class="game-tab game-tile-link" asp-action="Index" asp-route-game="@name" asp-route-q="@search" asp-route-minPrice="@min" asp-route-maxPrice="@max" asp-route-sort="@sort" aria-current="@(name == game ? "page" : null)">
                     @if (category.ImageUrl(Url, banner: true) is string banner)
                     {
@@ -66,6 +68,11 @@
                     }
                     <span>@name</span>
                 </a>
+                @if (canEditCategories)
+                {
+                    <a class="btn btn-sm btn-outline-secondary" asp-controller="GameCategories" asp-action="Edit" asp-route-name="@name" aria-label="Изменить категорию @name">Изменить</a>
+                }
+                </div>
             }
         </nav>
     }

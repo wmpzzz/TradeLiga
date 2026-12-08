@@ -18,7 +18,8 @@ public class GameCategory
 }
 
 public record CatalogGame(string Name, string? Artwork = null, int? UploadId = null,
-    string? Description = null, string? Genre = null, string? Developer = null, DateOnly? ReleasedOn = null)
+    string? Description = null, string? Genre = null, string? Developer = null, DateOnly? ReleasedOn = null,
+    bool HasUploadedCover = false)
 {
     public static string? FromLotTitle(string title)
     {
@@ -26,7 +27,7 @@ public record CatalogGame(string Name, string? Artwork = null, int? UploadId = n
         return index > 0 ? title[..index] : null;
     }
 
-    public string? ImageUrl(IUrlHelper url, bool banner = false) => UploadId is int id
+    public string? ImageUrl(IUrlHelper url, bool banner = false) => HasUploadedCover && UploadId is int id
         ? url.Action("Cover", "GameCategories", new { id })
         : Artwork is null ? null : url.Content($"~/images/games/{Artwork}-{(banner ? "banner" : "cover")}.webp");
 }

@@ -42,10 +42,11 @@ public sealed class GameCatalog(ApplicationDbContext db)
         {
             var uploaded = await CanWriteProfilesAsync(cancellationToken)
                 ? await db.GameCategories.Select(c => new CatalogGame(c.Name, null, c.Id, c.Description,
-                    c.Genre, c.Developer, c.ReleasedOn)).ToListAsync(cancellationToken)
+                    c.Genre, c.Developer, c.ReleasedOn, c.Cover.Length > 0)).ToListAsync(cancellationToken)
                 : await db.GameCategories.Select(c => new CatalogGame(c.Name, null, c.Id, null,
-                    null, null, null)).ToListAsync(cancellationToken);
-            foreach (var category in uploaded) result[category.Name] = category;
+                    null, null, null, c.Cover.Length > 0)).ToListAsync(cancellationToken);
+            foreach (var category in uploaded)
+                result[category.Name] = category with { Artwork = result.GetValueOrDefault(category.Name)?.Artwork };
         }
         games = result;
         return games;

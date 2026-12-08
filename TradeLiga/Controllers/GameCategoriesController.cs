@@ -12,6 +12,22 @@ namespace TradeLiga.Controllers;
 public class GameCategoriesController(ApplicationDbContext db, GameCatalog catalog) : Controller
 {
     [HttpGet]
+    public async Task<IActionResult> Edit(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return NotFound();
+        if (!await catalog.CanWriteProfilesAsync()) return StorageUnavailable();
+        var game = await catalog.FindAsync(name);
+        if (game == null) return NotFound();
+        ViewData["CategoryId"] = game.UploadId;
+        if (!game.UploadId.HasValue) ViewData["EditName"] = game.Name;
+        return View("Create", new NewGameCategory
+        {
+            Name = game.Name, Description = game.Description ?? "",
+            Genre = game.Genre, Developer = game.Developer, ReleasedOn = game.ReleasedOn
+        });
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Create(int? lotId, string? name, int? id)
     {
         if (!await catalog.CanWriteProfilesAsync()) return StorageUnavailable();
@@ -44,23 +60,26 @@ public class GameCategoriesController(ApplicationDbContext db, GameCatalog catal
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(UploadedImage.MaxBytes + 1024 * 1024)]
-    public async Task<IActionResult> Create(NewGameCategory input, int? lotId, int? id)
+    public async Task<IActionResult> Create(NewGameCategory input, int? lotId, int? id, [FromQuery] string? editName)
     {
         if (!await catalog.CanWriteProfilesAsync()) return StorageUnavailable();
         ViewData["LotId"] = lotId;
         ViewData["CategoryId"] = id;
+        ViewData["EditName"] = editName;
         var name = input.Name?.Trim() ?? "";
+        if (editName != null && (lotId.HasValue || id.HasValue || editName != name || await catalog.FindAsync(editName) == null))
+            return BadRequest();
         if (lotId.HasValue && (id.HasValue || await ProposalName(lotId.Value) != name))
             return RedirectToAction("Index", "Moderation");
         if (name.Contains('·') || name.Any(char.IsControl))
             ModelState.AddModelError(nameof(input.Name), "Уберите разделитель «·» и управляющие символы.");
-        if (!id.HasValue && input.Cover == null)
+        if (!id.HasValue && editName == null && input.Cover == null)
             ModelState.AddModelError(nameof(input.Cover), "Выберите обложку игры.");
         if (new[] { input.Description, input.Genre, input.Developer }.Any(s => s?.Contains('\0') == true))
             ModelState.AddModelError("", "Уберите недопустимый символ из сведений об игре.");
         if (!ModelState.IsValid) return View(input);
         var existing = await catalog.FindAsync(name);
-        if (!id.HasValue && (existing?.Artwork != null || existing?.UploadId != null))
+        if (!id.HasValue && (existing?.UploadId != null || (existing?.Artwork != null && editName == null)))
         {
             ModelState.AddModelError(nameof(input.Name), "Такая категория уже существует.");
             return View(input);
@@ -85,7 +104,8 @@ public class GameCategoriesController(ApplicationDbContext db, GameCatalog catal
             }
             else
             {
-                category = new GameCategory { Name = name, NormalizedName = name.ToUpperInvariant(), Cover = cover! };
+                // An empty cover keeps the catalog artwork for a text-only edit.
+                category = new GameCategory { Name = name, NormalizedName = name.ToUpperInvariant(), Cover = cover ?? [] };
                 db.GameCategories.Add(category);
             }
             category.Description = input.Description.Trim();
@@ -118,6 +138,6 @@ public class GameCategoriesController(ApplicationDbContext db, GameCatalog catal
     {
         if (!await catalog.CanStoreCategoriesAsync()) return NotFound();
         var cover = await db.GameCategories.Where(g => g.Id == id).Select(g => g.Cover).SingleOrDefaultAsync();
-        return cover == null ? NotFound() : File(cover, "image/jpeg");
+        return cover is { Length: > 0 } ? File(cover, "image/jpeg") : NotFound();
     }
 }
